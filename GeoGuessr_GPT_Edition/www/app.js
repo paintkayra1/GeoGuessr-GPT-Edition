@@ -36,6 +36,8 @@
     resultLine: null, mapFallback: false, mapZoom: 1,
     lon: 0, lat: 0, zoom: 1, pointerDown: false, lastPointer: null,
     pinchDistance: 0, panoImage: null, panoRAF: 0, mapillaryPhotoActive: false,
+    mapillarySequenceIds: [], mapillarySequenceIndex: 0, mapillaryRequestId: 0,
+    roundSubmitted: false, transitionLocked: false,
     bridge: null, timer: null, seconds: 30,
     streak: 0, gameDistanceTotal: 0, gameRounds: 0, gameEnded: false, bridgeReady: null,
     save: structuredCloneSafe(DEFAULT_SAVE),
@@ -297,7 +299,8 @@
     state.multiplayer.active = false;
     state.mode = mode;
     const imageLocations = state.locations.filter((location) =>
-      Boolean(location.mapillary_photo)
+      Boolean(location.mapillary_image_id) && Array.isArray(location.mapillary_sequence_image_ids)
+      && location.mapillary_sequence_image_ids.length > 1
     );
     const candidates = mode === 'turkey'
       ? imageLocations.filter((location) => location.country_code === 'TR' || location.map_scope === 'turkey')
@@ -321,7 +324,7 @@
     $('countryChoices').hidden = mode !== 'country';
     $('openMapButton').hidden = mode === 'country';
     showScreen('gameScreen');
-    nextRound();
+    playGeoGuessrTransition('İLK KONUM YÜKLENİYOR', nextRound);
   }
 
   function maxRounds() {
@@ -343,6 +346,7 @@
     state.round += 1;
     state.guess = null;
     state.marker = null;
+    state.roundSubmitted = false;
     $('roundLabel').textContent = state.mode === 'country'
       ? `DOĞRU ÜLKE SERİSİ · ${state.streak}`
       : `TUR ${state.round} / ${maxRounds()}`;
@@ -401,11 +405,11 @@
           playTone(780, 0.12);
           persist();
           toast('Doğru! Ülke serisi: ' + state.streak);
-          window.setTimeout(nextRound, 650);
+          playGeoGuessrTransition('SERİ DEVAM EDİYOR', nextRound);
         } else {
           state.save.stats.currentCountryStreak = 0;
           toast('Yanlış ülke. Seri sona erdi. Doğru cevap: ' + state.current.country);
-          finishGame();
+          playGeoGuessrTransition('DOĞRU CEVAP AÇILIYOR', finishGame);
         }
       });
     });
@@ -429,16 +433,45 @@
     $('actualLocationValue').textContent = `${state.round - 1} tur`; 
     $('actualCountryValue').textContent = 'Toplam skor';
     $('nextRoundButton').textContent = 'ANA MENÜYE DÖN';
-    $('nextRoundButton').onclick = returnToMenu;
+  }
+
+  function playGeoGuessrTransition(message, onComplete) {
+    if (state.transitionLocked) return;
+    const overlay = $('roundTransition');
+    const label = $('transitionMessage');
+    if (!overlay || !label) { if (typeof onComplete === 'function') onComplete(); return; }
+    state.transitionLocked = true;
+    label.textContent = message;
+    overlay.hidden = false;
+    overlay.classList.remove('active');
+    void overlay.offsetWidth;
+    overlay.classList.add('active');
+    window.setTimeout(() => {
+      overlay.hidden = true;
+      overlay.classList.remove('active');
+      state.transitionLocked = false;
+      if (typeof onComplete === 'function') onComplete();
+    }, 760);
+  }
+
+  function continueAfterResult() {
+    if (state.transitionLocked) return;
+    if (state.gameEnded) { returnToMenu(); return; }
+    playGeoGuessrTransition('YENİ TUR HAZIRLANIYOR', () => {
+      $('resultOverlay').hidden = true;
+      if (state.round >= maxRounds() && state.mode !== 'country') finishGame();
+      else nextRound();
+    });
   }
 
   function submitGuess(timedOut = false) {
-    if (state.gameEnded || !state.current) return;
+    if (state.gameEnded || state.roundSubmitted || !state.current) return;
     if (!state.guess && !timedOut) {
       toast('Önce haritadan bir tahmin pini bırak.');
       return;
     }
     window.clearInterval(state.timer);
+    state.roundSubmitted = true;
     const distance = state.guess ? haversineKm(state.current, state.guess) : Infinity;
     const scale = state.mode === 'turkey' ? 1650 : 14916;
     const roundScore = Number.isFinite(distance) ? scoreForDistance(distance, scale) : 0;
@@ -459,13 +492,9 @@
     const perfect = Number.isFinite(distance) && distance < 0.025;
     $('perfectBadge').hidden = !perfect;
     $('resultTitle').textContent = perfect ? 'Mükemmel isabet!' : (timedOut ? 'Süre doldu' : 'Konum bulundu');
-    $('resultOverlay').hidden = false;
+    $('resultOverlay').hidden = true;
+    $('mapOverlay').hidden = true;
     $('nextRoundButton').textContent = 'SONRAKİ TUR →';
-    $('nextRoundButton').onclick = () => {
-      $('resultOverlay').hidden = true;
-      if (state.round >= maxRounds() && state.mode !== 'country') finishGame();
-      else nextRound();
-    };
     if (perfect) { playPerfectChord(); vibrate([45, 45, 100]); unlock('first5k'); }
     else playTone(440, 0.14);
     if (Number.isFinite(distance) && distance < 1) unlock('sniper');
@@ -484,6 +513,7 @@
       state.actualMarker = window.L.circleMarker(actual, { radius: 7, color: '#31e3a2', fillColor: '#31e3a2', fillOpacity: 1 }).addTo(state.map);
       state.map.fitBounds([actual, guessed], { padding: [35, 35], maxZoom: 12 });
     }
+    playGeoGuessrTransition('TAHMİNİN KONTROL EDİLİYOR', () => { $('resultOverlay').hidden = false; });
   }
 
   function escapeHtml(value) {
@@ -569,6 +599,10 @@
   function resetPanorama() {
     state.lon = 0; state.lat = 0; state.zoom = 1;
     state.panoImage = null;
+    state.mapillarySequenceIds = [];
+    state.mapillarySequenceIndex = 0;
+    $('mapillaryStreetFrame').hidden = true;
+    $('mapillaryStreetFrame').removeAttribute('src');
     $('mapillaryStreetImage').hidden = true;
     $('mapillaryStreetPhoto').removeAttribute('src');
     $('mapillaryStreetPhoto').hidden = false;
@@ -581,16 +615,48 @@
     drawPanoramaFrame();
   }
 
+  function mapillaryEmbedUrl(imageId) {
+    return 'https://www.mapillary.com/embed?image_key=' + encodeURIComponent(imageId)
+      + '&map_style=Mapillary+dark&style=classic&x=0.5&y=0.5';
+  }
+
+  function moveMapillarySequence(direction) {
+    const ids = state.mapillarySequenceIds;
+    if (!Array.isArray(ids) || ids.length < 2) { toast('Bu konumda hareketli sekans bulunmuyor.'); return; }
+    const nextIndex = clamp(state.mapillarySequenceIndex + direction, 0, ids.length - 1);
+    if (nextIndex === state.mapillarySequenceIndex) {
+      toast(direction < 0 ? 'Sekansın başlangıcındasın.' : 'Sekansın sonundasın.');
+      return;
+    }
+    state.mapillarySequenceIndex = nextIndex;
+    const imageId = ids[nextIndex];
+    const frame = $('mapillaryStreetFrame');
+    frame.hidden = false;
+    $('mapillaryStreetPhoto').hidden = true;
+    $('mapillaryStreetImage').hidden = false;
+    $('panoramaCanvas').hidden = true;
+    $('panoramaLoading').hidden = true;
+    $('mapillaryImageLink').href = 'https://www.mapillary.com/app/?pKey=' + encodeURIComponent(imageId);
+    $('mapillaryImageLink').textContent = (state.current.city || state.current.name || 'Mapillary') + ' · ' + (nextIndex + 1) + '/' + ids.length;
+    $('touchHint').textContent = 'Sokak boyunca ilerle · ' + (nextIndex + 1) + '/' + ids.length;
+    frame.src = mapillaryEmbedUrl(imageId);
+  }
+
   async function loadPanoramaForCurrentLocation() {
     const location = state.current;
     if (!location) return;
+    state.mapillarySequenceIds = Array.isArray(location.mapillary_sequence_image_ids)
+      ? [...new Set(location.mapillary_sequence_image_ids.map(String).filter(Boolean))] : [];
+    const initialImageId = String(location.mapillary_image_id || '');
+    if (initialImageId && !state.mapillarySequenceIds.includes(initialImageId)) state.mapillarySequenceIds.push(initialImageId);
+    state.mapillarySequenceIndex = Math.max(0, state.mapillarySequenceIds.indexOf(initialImageId));
     $('panoramaLoading').hidden = false;
     $('streetViewNotice').hidden = true;
     $('panoramaLoading').querySelector('strong').textContent = 'Hareketli sokak görüntüsü hazırlanıyor…';
 
     const frame = $('mapillaryStreetFrame');
     const photo = $('mapillaryStreetPhoto');
-    const embedUrl = String(location.mapillary_embed_url || '').trim();
+    const embedUrl = initialImageId ? mapillaryEmbedUrl(initialImageId) : String(location.mapillary_embed_url || '').trim();
     const photoPath = String(location.mapillary_photo || '').trim();
 
     const showPhotoFallback = () => {
@@ -607,8 +673,10 @@
         $('panoramaCanvas').hidden = true;
         $('panoramaLoading').hidden = true;
         $('streetViewNotice').hidden = true;
-        $('touchHint').textContent = 'Bu tek kare fotoğraf: sürükleyip yakınlaştırabilirsin; ileri hareket desteklenmiyor.';
-        $('previousLocationButton').parentElement.hidden = true;
+        $('touchHint').textContent = state.mapillarySequenceIds.length > 1
+          ? 'Okları kullanarak aynı sokak sekansında ilerle · ' + (state.mapillarySequenceIndex + 1) + '/' + state.mapillarySequenceIds.length
+          : 'Bu tek kare fotoğraf; bu noktada devam eden sokak sekansı yok.';
+        $('previousLocationButton').parentElement.hidden = state.mapillarySequenceIds.length < 2;
         $('returnToStartButton').hidden = true;
       };
       photo.onerror = () => {
@@ -627,8 +695,10 @@
         $('panoramaCanvas').hidden = true;
         $('panoramaLoading').hidden = true;
         $('streetViewNotice').hidden = true;
-        $('touchHint').textContent = 'Sokak içinde ilerlemek ve çevreye bakmak için Mapillary görüntüsünü kullan.';
-        $('previousLocationButton').parentElement.hidden = true;
+        $('touchHint').textContent = state.mapillarySequenceIds.length > 1
+          ? 'Sokak içinde ilerle · ' + (state.mapillarySequenceIndex + 1) + '/' + state.mapillarySequenceIds.length
+          : 'Bu noktada devam eden bir Mapillary sokak sekansı bulunamadı.';
+        $('previousLocationButton').parentElement.hidden = state.mapillarySequenceIds.length < 2;
         $('returnToStartButton').hidden = true;
       };
       frame.onerror = showPhotoFallback;
@@ -971,14 +1041,15 @@
   function startOnlineMatch() {
     const mp = state.multiplayer;
     if (!mp.isHost || mp.players.length < 2) return;
-    const targets = shuffle(state.locations.filter((item) => item.mapillary_photo)).slice(0, 5).map((item) => ({
+    const targets = shuffle(state.locations.filter((item) => item.mapillary_image_id && Array.isArray(item.mapillary_sequence_image_ids) && item.mapillary_sequence_image_ids.length > 1)).slice(0, 5).map((item) => ({
       id: item.id, name: item.name, city: item.city, region: item.region,
       country: item.country, country_code: item.country_code,
       latitude: item.latitude, longitude: item.longitude,
       hint: item.hint, map_scope: item.map_scope, panorama_file: item.panorama_file,
       mapillary_photo: item.mapillary_photo, mapillary_image_id: item.mapillary_image_id,
       mapillary_image_url: item.mapillary_image_url, mapillary_creator: item.mapillary_creator,
-      mapillary_creator_id: item.mapillary_creator_id, mapillary_compass_angle: item.mapillary_compass_angle
+      mapillary_creator_id: item.mapillary_creator_id, mapillary_compass_angle: item.mapillary_compass_angle,
+      mapillary_embed_url: item.mapillary_embed_url, mapillary_sequence_image_ids: item.mapillary_sequence_image_ids
     }));
     if (targets.length < 5) { setOnlineStatus('Parti için en az 5 fotoğraflı konum gerekli.', 'error'); return; }
     mp.active = true;
@@ -1008,13 +1079,10 @@
     $('openMapButton').addEventListener('click', openMap);
     $('closeMapButton').addEventListener('click', closeMap);
     $('submitGuessButton').addEventListener('click', () => submitGuess(false));
-    $('nextRoundButton').addEventListener('click', () => {
-      if (state.gameEnded) returnToMenu();
-      else { $('resultOverlay').hidden = true; nextRound(); }
-    });
+    $('nextRoundButton').addEventListener('click', continueAfterResult);
     $('returnToStartButton').addEventListener('click', returnToStart);
-    $('previousLocationButton').addEventListener('click', () => rotateView(-45));
-    $('nextLocationButton').addEventListener('click', () => rotateView(45));
+    $('previousLocationButton').addEventListener('click', () => moveMapillarySequence(-1));
+    $('nextLocationButton').addEventListener('click', () => moveMapillarySequence(1));
     $('backToMenuButton').addEventListener('click', returnToMenu);
     $('openProfileButton').addEventListener('click', () => { loadPlayerProfile(); updateProfile(); $('profileOverlay').hidden = false; });
     $('saveProfileButton').addEventListener('click', savePlayerProfile);
@@ -1086,10 +1154,11 @@
       const data = await loadLocations();
       state.locations = Array.isArray(data) ? data : (data.locations || []);
       if (!state.locations.length) throw new Error('Konum listesi boş.');
-      const photoCount = state.locations.filter((location) => Boolean(location.mapillary_photo)).length;
+      const photoCount = state.locations.filter((location) => Boolean(location.mapillary_image_id)).length;
+      const moveCount = state.locations.filter((location) => Array.isArray(location.mapillary_sequence_image_ids) && location.mapillary_sequence_image_ids.length > 1).length;
       $('datasetStatus').textContent = photoCount
-        ? state.locations.length + ' konum · ' + photoCount + ' gerçek fotoğraf'
-        : state.locations.length + ' konum · gerçek fotoğraf paketi boş';
+        ? state.locations.length + ' konum · ' + photoCount + ' gerçek görüntü · ' + moveCount + ' hareketli sokak'
+        : state.locations.length + ' konum · gerçek görüntü paketi boş';
       setModeButtonsEnabled(true);
     } catch (error) {
       console.error(error);

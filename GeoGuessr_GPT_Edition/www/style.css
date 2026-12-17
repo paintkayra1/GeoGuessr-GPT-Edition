@@ -101,3 +101,16 @@ button:focus-visible,.secondary-action:focus-visible{outline:2px solid var(--cya
 .mode-button:hover{box-shadow:0 8px 26px #18d7b52b}
 .menu-utility-bar .utility-button{backdrop-filter:blur(12px);background:#0b2638d9;border-color:#69dff055}
 @media(orientation:portrait){.profile-editor{align-items:flex-start}.profile-avatar{width:76px;height:76px;flex-basis:76px}}
+
+
+/* GeoGuessr-style movement and round transitions */
+.screen:not([hidden]),.overlay-screen:not([hidden]){animation:geo-screen-enter .38s cubic-bezier(.2,.75,.25,1) both}@keyframes geo-screen-enter{from{opacity:.15;transform:scale(1.012)}to{opacity:1;transform:scale(1)}}
+.round-transition{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;background:radial-gradient(ellipse at center,#102f43 0,#06111f 58%,#020811 100%);color:#eafaff;text-align:center;pointer-events:none}
+.round-transition.active{animation:geo-round-flash .76s cubic-bezier(.22,.7,.18,1) both}
+.round-transition strong{font-size:clamp(18px,4vw,28px);letter-spacing:.15em;text-shadow:0 0 22px #56eaff88}
+.round-transition small{font-size:10px;letter-spacing:.3em;color:#8ebacb}
+.transition-road{position:relative;width:min(70vw,420px);height:5px;border-radius:99px;background:linear-gradient(90deg,transparent,#56eaff,#29df9b,transparent);box-shadow:0 0 28px #56eaff77;overflow:visible}
+.transition-road:before,.transition-road:after{content:"";position:absolute;top:50%;width:12px;height:12px;border:2px solid #b8f8ff;border-radius:50%;background:#0c2638;transform:translateY(-50%);box-shadow:0 0 15px #56eaff}.transition-road:before{left:0}.transition-road:after{right:0}
+.transition-pin{position:absolute;left:50%;top:50%;width:18px;height:18px;border:3px solid #fff;border-radius:50% 50% 50% 0;background:#29df9b;color:transparent;transform:translate(-50%,-75%) rotate(-45deg);box-shadow:0 0 26px #29df9b;animation:geo-pin-pulse .55s ease-in-out infinite alternate}
+@keyframes geo-pin-pulse{from{scale:.82}to{scale:1.2}}@keyframes geo-round-flash{0%{opacity:0;filter:blur(8px);transform:scale(1.08)}18%{opacity:1;filter:blur(0);transform:scale(1)}78%{opacity:1}100%{opacity:0;filter:blur(2px);transform:scale(.98)}}
+.movement-controls{display:flex;gap:7px}.movement-controls .glass-control{min-width:42px;font-size:22px;background:#062638dd;border-color:#56eaff88;box-shadow:0 4px 18px #0008}
