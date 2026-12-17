@@ -12,7 +12,7 @@ def main() -> int:
     required = [ROOT / "main.py", ROOT / "game_ui.html", ROOT / "style.css", ROOT / "app.js", ROOT / "data" / "locations.json", ROOT / "images"]
     missing = [str(path) for path in required if not path.exists()]
     if missing:
-        raise FileNotFoundError("Eksik proje dosyaları:\n" + "\n".join(missing))
+        raise FileNotFoundError("Missing project files:\n" + "\n".join(missing))
 
     for folder in (ROOT / "build", ROOT / "dist"):
         if folder.exists():
@@ -41,9 +41,9 @@ def main() -> int:
     subprocess.run(command, cwd=ROOT, check=True)
     exe = ROOT / "dist" / "GeoGuessr_GPT_Edition" / "GeoGuessr_GPT_Edition.exe"
     if not exe.is_file():
-        raise RuntimeError("PyInstaller tamamlandı fakat EXE dosyası bulunamadı.")
-    print(f"EXE hazır: {exe}")
-    print("Dağıtırken dist/GeoGuessr_GPT_Edition klasörünün tamamını taşı.")
+        raise RuntimeError("PyInstaller finished but the EXE file was not found.")
+    print(f"EXE ready: {exe}")
+    print("Distribute the complete dist/GeoGuessr_GPT_Edition folder.")
     return 0
 
 
