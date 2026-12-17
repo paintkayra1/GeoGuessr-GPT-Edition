@@ -253,11 +253,15 @@
     }
     state.multiplayer.active = false;
     state.mode = mode;
+    const hasRealImagery = String(window.GOOGLE_MAPS_API_KEY || '').trim().length > 0;
+    const imageLocations = state.locations.filter((location) =>
+      Boolean(location.mapillary_photo || location.mapillary_image_id) || hasRealImagery
+    );
     const candidates = mode === 'turkey'
-      ? state.locations.filter((location) => location.country_code === 'TR' || location.map_scope === 'turkey')
-      : state.locations.slice();
+      ? imageLocations.filter((location) => location.country_code === 'TR' || location.map_scope === 'turkey')
+      : imageLocations.slice();
     if (!candidates.length) {
-      toast('Bu mod için konum bulunamadı.');
+      toast('Gerçek sokak fotoğrafı bulunan konum yok. Mapillary kapsamını kontrol et.');
       return;
     }
     state.pool = shuffle(candidates);
