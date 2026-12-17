@@ -82,3 +82,9 @@ button:focus-visible,.secondary-action:focus-visible{outline:2px solid var(--cya
 .mapillary-street-image{position:absolute;inset:0;z-index:1;background:#02070c;display:grid;place-items:center}.mapillary-street-image img{display:block;width:100%;height:100%;object-fit:contain;background:#02070c}.mapillary-attribution{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);max-width:calc(100% - 24px);padding:8px 12px;border:1px solid #8beaff55;border-radius:10px;background:rgba(2,10,18,.82);color:#d8edf6;font-size:11px;text-align:center;white-space:normal}.mapillary-attribution a{color:#82e8ff;text-decoration:underline}.mapillary-attribution a:focus-visible{outline:2px solid #56eaff;outline-offset:2px}
 
 .mapillary-street-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#02070c}.mapillary-street-image iframe[hidden]{display:none}
+
+/* Standard road-map styling shared by Windows and Android builds. */
+.leaflet-map,.leaflet-container{background:#e8e6df!important}
+.leaflet-container{color:#263238}
+.leaflet-control-attribution{font-size:10px!important;background:rgba(255,255,255,.82)!important;color:#34434a!important}
+.leaflet-control-attribution a{color:#1769aa!important}
