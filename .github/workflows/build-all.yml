@@ -1,5 +1,9 @@
 name: Build GeoGuessr GPT Edition
 
+concurrency:
+  group: geoguessr-gpt-edition-build
+  cancel-in-progress: true
+
 on:
   push:
     branches: [main]
