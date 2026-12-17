@@ -39,7 +39,7 @@
     bridge: null, timer: null, seconds: 30,
     streak: 0, gameDistanceTotal: 0, gameRounds: 0, gameEnded: false, bridgeReady: null,
     save: structuredCloneSafe(DEFAULT_SAVE),
-    multiplayer: { socket: null, roomCode: '', playerId: '', playerName: '', isHost: false, players: [], connected: false, active: false, latestScores: {}, pendingAction: null }
+    multiplayer: { peer: null, connections: [], hostConnection: null, roomCode: '', playerId: '', playerName: '', isHost: false, players: [], connected: false, active: false, latestScores: {} }
   };
 
   function structuredCloneSafe(obj) { return JSON.parse(JSON.stringify(obj)); }
@@ -763,146 +763,213 @@
     $('onlineRoomPanel').hidden = !state.multiplayer.roomCode;
   }
 
-  function sendOnline(message) {
-    const socket = state.multiplayer.socket;
-    if (!socket || socket.readyState !== WebSocket.OPEN) {
-      setOnlineStatus('Sunucuya bağlı değilsin. Sunucu adresini yapılandırıp yeniden bağlan.', 'error');
-      return false;
+  function sendToParty(message) {
+    const mp = state.multiplayer;
+    if (mp.isHost) {
+      mp.connections.forEach((connection) => {
+        if (connection.open) connection.send(message);
+      });
+      return true;
     }
-    socket.send(JSON.stringify(message));
-    return true;
+    if (mp.hostConnection && mp.hostConnection.open) {
+      mp.hostConnection.send(message);
+      return true;
+    }
+    setOnlineStatus('Parti bağlantısı kesildi. Yeniden bağlanmayı dene.', 'error');
+    return false;
   }
 
-  function connectOnline() {
-    const address = String(window.GPT_MULTIPLAYER_URL || '').trim();
-    if (!address) {
-      setOnlineStatus('Çevrim içi oyun sunucusu henüz ayarlanmamış. multiplayer-config.js içine WSS adresini yaz.', 'error');
-      return;
-    }
-    if (state.multiplayer.socket && [WebSocket.OPEN, WebSocket.CONNECTING].includes(state.multiplayer.socket.readyState)) {
-      setOnlineStatus(state.multiplayer.connected ? 'Sunucuya bağlı.' : 'Sunucuya bağlanılıyor…', state.multiplayer.connected ? 'ok' : '');
-      return;
-    }
-    setOnlineStatus('Sunucuya bağlanılıyor…');
-    try {
-      const socket = new WebSocket(address);
-      state.multiplayer.socket = socket;
-      socket.addEventListener('open', () => {
-        state.multiplayer.connected = true;
-        setOnlineStatus('Sunucuya bağlandı. Oda oluşturabilir veya kodla katılabilirsin.', 'ok');
-        if (state.multiplayer.pendingAction) {
-          const pending = state.multiplayer.pendingAction;
-          state.multiplayer.pendingAction = null;
-          sendOnline(pending);
-        }
-      });
-      socket.addEventListener('message', (event) => {
-        let message;
-        try { message = JSON.parse(event.data); } catch (_) { return; }
-        handleOnlineMessage(message);
-      });
-      socket.addEventListener('close', () => {
-        state.multiplayer.connected = false;
-        setOnlineStatus('Sunucu bağlantısı kesildi.', 'error');
-      });
-      socket.addEventListener('error', () => setOnlineStatus('Sunucuya bağlanılamadı. WSS adresini ve sunucu durumunu kontrol et.', 'error'));
-    } catch (error) {
-      setOnlineStatus(`Bağlantı hatası: ${error.message}`, 'error');
-    }
+  function updatePartyPlayers() {
+    renderOnlinePlayers();
+    if (state.multiplayer.isHost) sendToParty({ type: 'room-update', players: state.multiplayer.players });
   }
 
-  function handleOnlineMessage(message) {
-    if (message.type === 'error') { setOnlineStatus(message.message || 'Sunucu hatası.', 'error'); return; }
-    if (message.type === 'room-created' || message.type === 'room-joined') {
-      state.multiplayer.roomCode = message.code;
-      state.multiplayer.playerId = message.playerId;
-      state.multiplayer.isHost = !!message.isHost;
-      state.multiplayer.players = message.players || [];
-      $('roomCodeInput').value = message.code;
-      setOnlineStatus(message.type === 'room-created' ? 'Oda açıldı. Kodu arkadaşınla paylaş.' : 'Odaya katıldın. Oyun sahibinin başlatmasını bekle.', 'ok');
-      renderOnlinePlayers();
+  function handleOnlineMessage(message, connection) {
+    const mp = state.multiplayer;
+    if (!message || typeof message !== 'object') return;
+    if (message.type === 'join') {
+      if (!mp.isHost || mp.players.length >= 2) {
+        connection.send({ type: 'error', message: 'Bu parti dolu. En fazla 2 kişi oynayabilir.' });
+        connection.close();
+        return;
+      }
+      const player = { id: String(message.playerId || Math.random().toString(36).slice(2, 10)), name: String(message.name || 'Misafir').slice(0, 18), isHost: false };
+      connection.metadata = { playerId: player.id };
+      mp.connections.push(connection);
+      mp.players.push(player);
+      connection.send({ type: 'welcome', code: mp.roomCode, playerId: player.id, players: mp.players });
+      updatePartyPlayers();
+      setOnlineStatus(player.name + ' partiye katıldı.', 'ok');
       return;
     }
     if (message.type === 'room-update') {
-      state.multiplayer.players = message.players || [];
+      mp.players = message.players || mp.players;
       renderOnlinePlayers();
-      return;
-    }
-    if (message.type === 'player-score') {
-      state.multiplayer.latestScores[message.playerId] = Number(message.totalScore || message.score || 0);
-      state.multiplayer.players = message.players || state.multiplayer.players;
-      renderOnlinePlayers();
-      const player = state.multiplayer.players.find((item) => item.id === message.playerId);
-      if (player && message.playerId !== state.multiplayer.playerId) toast(`${player.name}: ${Number(message.score || 0).toLocaleString('tr-TR')} puan`);
       return;
     }
     if (message.type === 'game-start') {
       const targets = Array.isArray(message.targets) ? message.targets : [];
-      if (!targets.length) { setOnlineStatus('Sunucu geçerli tur konumları göndermedi.', 'error'); return; }
-      state.multiplayer.active = true;
-      state.multiplayer.latestScores = {};
+      if (!targets.length) return;
+      mp.active = true;
+      mp.latestScores = {};
       state.pool = targets;
-      state.mode = message.mode === 'turkey' ? 'turkey' : 'classic';
+      state.mode = 'classic';
       state.round = 0; state.total = 0; state.streak = 0;
       state.gameDistanceTotal = 0; state.gameRounds = 0; state.gameEnded = false;
-      $('modeTitle').textContent = `Çevrim içi · ${state.multiplayer.roomCode}`;
+      $('modeTitle').textContent = `Parti · ${mp.roomCode}`;
       $('timerPanel').hidden = true;
       $('countryChoices').hidden = true;
       $('openMapButton').hidden = false;
       showScreen('gameScreen');
-      setOnlineStatus('Maç başladı! Aynı 5 konum bütün oyunculara gönderildi.', 'ok');
+      setOnlineStatus('Parti başladı! İkiniz de aynı 5 konumu oynuyorsunuz.', 'ok');
       renderOnlinePlayers();
       nextRound();
       return;
     }
-    if (message.type === 'player-left') {
-      state.multiplayer.players = message.players || [];
-      renderOnlinePlayers();
-      toast(`${message.name || 'Bir oyuncu'} odadan ayrıldı.`);
+    if (message.type === 'player-score') {
+      if (mp.isHost) {
+        mp.latestScores[message.playerId] = Number(message.totalScore || 0);
+        renderOnlinePlayers();
+        sendToParty({ type: 'score-update', playerId: message.playerId, totalScore: Number(message.totalScore || 0), players: mp.players });
+      } else if (message.playerId) {
+        mp.latestScores[message.playerId] = Number(message.totalScore || 0);
+        renderOnlinePlayers();
+      }
+      return;
     }
+    if (message.type === 'score-update') {
+      mp.latestScores[message.playerId] = Number(message.totalScore || 0);
+      renderOnlinePlayers();
+      const player = mp.players.find((item) => item.id === message.playerId);
+      if (player && message.playerId !== mp.playerId) toast(player.name + ': ' + Number(message.totalScore || 0).toLocaleString('tr-TR') + ' toplam puan');
+      return;
+    }
+    if (message.type === 'error') setOnlineStatus(message.message || 'Parti hatası.', 'error');
   }
 
   function openOnlinePanel() {
     $('onlineOverlay').hidden = false;
-    connectOnline();
     renderOnlinePlayers();
+    setOnlineStatus('6 haneli parti kodu oluştur veya annenin gönderdiği kodu gir.');
+  }
+
+  function closePartyPeer() {
+    const mp = state.multiplayer;
+    try { if (mp.peer && !mp.peer.destroyed) mp.peer.destroy(); } catch (_) {}
+    mp.peer = null; mp.connections = []; mp.hostConnection = null;
+    mp.connected = false; mp.roomCode = ''; mp.playerId = '';
+    mp.isHost = false; mp.players = []; mp.latestScores = {}; mp.active = false;
   }
 
   function createOnlineRoom() {
-    state.multiplayer.playerName = ($('playerNameInput').value || 'Gezgin').trim().slice(0, 18) || 'Gezgin';
-    const action = { type: 'create-room', name: state.multiplayer.playerName };
-    if (state.multiplayer.socket && state.multiplayer.socket.readyState === WebSocket.OPEN) sendOnline(action);
-    else { state.multiplayer.pendingAction = action; connectOnline(); }
+    if (typeof window.Peer !== 'function') {
+      setOnlineStatus('Parti bağlantı kütüphanesi yüklenemedi. İnternet bağlantısını kontrol et.', 'error');
+      return;
+    }
+    closePartyPeer();
+    const mp = state.multiplayer;
+    mp.playerName = ($('playerNameInput').value || 'Gezgin').trim().slice(0, 18) || 'Gezgin';
+    mp.roomCode = String(Math.floor(100000 + Math.random() * 900000));
+    mp.playerId = 'host';
+    mp.isHost = true;
+    mp.players = [{ id: 'host', name: mp.playerName, isHost: true }];
+    setOnlineStatus('6 haneli parti oluşturuluyor…');
+    const peer = new window.Peer('gptgeo-' + mp.roomCode);
+    mp.peer = peer;
+    peer.on('open', () => {
+      mp.connected = true;
+      $('roomCodeInput').value = mp.roomCode;
+      renderOnlinePlayers();
+      setOnlineStatus('Partin hazır! 6 haneli kodu annene gönder.', 'ok');
+    });
+    peer.on('connection', (connection) => {
+      connection.on('data', (message) => handleOnlineMessage(message, connection));
+      connection.on('close', () => {
+        const id = connection.metadata && connection.metadata.playerId;
+        mp.connections = mp.connections.filter((item) => item !== connection);
+        if (id) mp.players = mp.players.filter((player) => player.id !== id);
+        updatePartyPlayers();
+      });
+    });
+    peer.on('error', (error) => {
+      const detail = error && error.type === 'unavailable-id'
+        ? 'Bu kod zaten kullanılıyor. Yeniden ODA OLUŞTUR’a bas.'
+        : 'Parti sunucusuna bağlanılamadı: ' + (error && error.type || 'bağlantı hatası');
+      setOnlineStatus(detail, 'error');
+    });
   }
 
   function joinOnlineRoom() {
-    state.multiplayer.playerName = ($('playerNameInput').value || 'Gezgin').trim().slice(0, 18) || 'Gezgin';
-    const code = ($('roomCodeInput').value || '').trim().toUpperCase();
-    if (!/^[A-Z0-9]{6}$/.test(code)) { setOnlineStatus('Oda kodu 6 karakter olmalı.', 'error'); return; }
-    const action = { type: 'join-room', code, name: state.multiplayer.playerName };
-    if (state.multiplayer.socket && state.multiplayer.socket.readyState === WebSocket.OPEN) sendOnline(action);
-    else { state.multiplayer.pendingAction = action; connectOnline(); }
+    if (typeof window.Peer !== 'function') {
+      setOnlineStatus('Parti bağlantı kütüphanesi yüklenemedi. İnternet bağlantısını kontrol et.', 'error');
+      return;
+    }
+    const code = ($('roomCodeInput').value || '').replace(/\\D/g, '').slice(0, 6);
+    if (!/^\\d{6}$/.test(code)) { setOnlineStatus('Parti kodu tam 6 rakam olmalı.', 'error'); return; }
+    closePartyPeer();
+    const mp = state.multiplayer;
+    mp.playerName = ($('playerNameInput').value || 'Gezgin').trim().slice(0, 18) || 'Gezgin';
+    mp.roomCode = code;
+    mp.playerId = 'p-' + Math.random().toString(36).slice(2, 9);
+    setOnlineStatus('Partiye bağlanılıyor…');
+    const peer = new window.Peer();
+    mp.peer = peer;
+    peer.on('open', () => {
+      const connection = peer.connect('gptgeo-' + code, { reliable: true });
+      mp.hostConnection = connection;
+      connection.on('open', () => {
+        mp.connected = true;
+        connection.send({ type: 'join', name: mp.playerName, playerId: mp.playerId });
+        setOnlineStatus('Partiye bağlandın. Oyunun başlamasını bekle.', 'ok');
+      });
+      connection.on('data', (message) => {
+        if (message.type === 'welcome') {
+          mp.players = message.players || [];
+          mp.roomCode = message.code;
+          mp.playerId = message.playerId;
+          renderOnlinePlayers();
+          $('onlineRoomCode').textContent = code;
+          $('onlineRoomPanel').hidden = false;
+          setOnlineStatus('Partiye katıldın! Bilgisayardaki oyuncu başlatınca oyun açılacak.', 'ok');
+        } else handleOnlineMessage(message, connection);
+      });
+      connection.on('error', () => setOnlineStatus('Parti bulunamadı. Kodu kontrol edip tekrar dene.', 'error'));
+      connection.on('close', () => setOnlineStatus('Parti bağlantısı kapandı.', 'error'));
+    });
+    peer.on('error', (error) => setOnlineStatus(error && error.type === 'peer-unavailable' ? 'Bu kodla açık bir parti bulunamadı.' : 'Bağlantı kurulamadı: ' + (error && error.type || 'hata'), 'error'));
   }
 
   function startOnlineMatch() {
-    if (!state.multiplayer.isHost || state.multiplayer.players.length < 2) return;
-    const mode = 'classic';
-    const targets = shuffle(state.locations).slice(0, 5).map((item) => ({
+    const mp = state.multiplayer;
+    if (!mp.isHost || mp.players.length < 2) return;
+    const targets = shuffle(state.locations.filter((item) => item.mapillary_photo)).slice(0, 5).map((item) => ({
       id: item.id, name: item.name, city: item.city, region: item.region,
       country: item.country, country_code: item.country_code,
       latitude: item.latitude, longitude: item.longitude,
-      hint: item.hint, map_scope: item.map_scope, panorama_file: item.panorama_file
+      hint: item.hint, map_scope: item.map_scope, panorama_file: item.panorama_file,
+      mapillary_photo: item.mapillary_photo, mapillary_image_id: item.mapillary_image_id,
+      mapillary_image_url: item.mapillary_image_url, mapillary_creator: item.mapillary_creator,
+      mapillary_creator_id: item.mapillary_creator_id, mapillary_compass_angle: item.mapillary_compass_angle
     }));
-    sendOnline({ type: 'start-game', mode, targets });
+    if (targets.length < 5) { setOnlineStatus('Parti için en az 5 fotoğraflı konum gerekli.', 'error'); return; }
+    mp.active = true;
+    const message = { type: 'game-start', mode: 'classic', targets };
+    sendToParty(message);
+    handleOnlineMessage(message);
   }
 
   function reportOnlineScore(score, distanceKm) {
     if (!state.multiplayer.active) return;
-    sendOnline({
+    sendToParty({
       type: 'player-score', round: state.round, score,
       totalScore: state.total, distanceKm: Number.isFinite(distanceKm) ? distanceKm : null,
       playerId: state.multiplayer.playerId
     });
+    if (state.multiplayer.isHost) {
+      state.multiplayer.latestScores[state.multiplayer.playerId] = state.total;
+      renderOnlinePlayers();
+      sendToParty({ type: 'score-update', playerId: state.multiplayer.playerId, totalScore: state.total });
+    }
   }
 
   function bindEvents() {
