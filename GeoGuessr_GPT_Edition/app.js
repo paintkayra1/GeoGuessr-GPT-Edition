@@ -35,7 +35,7 @@
     current: null, guess: null, map: null, marker: null, actualMarker: null,
     resultLine: null, mapFallback: false, mapZoom: 1,
     lon: 0, lat: 0, zoom: 1, pointerDown: false, lastPointer: null,
-    pinchDistance: 0, panoImage: null, panoRAF: 0, googlePano: null,
+    pinchDistance: 0, panoImage: null, panoRAF: 0, googlePano: null, mapillaryPhotoActive: false,
     googleLoaded: false, bridge: null, timer: null, seconds: 30,
     streak: 0, gameDistanceTotal: 0, gameRounds: 0, gameEnded: false, bridgeReady: null,
     save: structuredCloneSafe(DEFAULT_SAVE),
@@ -525,6 +525,12 @@
       state.googlePano = null;
     }
     $('googleStreetView').hidden = true;
+    $('mapillaryStreetImage').hidden = true;
+    $('mapillaryStreetPhoto').removeAttribute('src');
+    $('previousLocationButton').parentElement.hidden = false;
+    $('returnToStartButton').hidden = false;
+    $('touchHint').textContent = '360° bakmak için sürükle · Yakınlaştırmak için iki parmak kullan';
+    state.mapillaryPhotoActive = false;
     $('panoramaCanvas').hidden = false;
     if (state.panoRAF) cancelAnimationFrame(state.panoRAF);
     drawPanoramaFrame();
@@ -551,7 +557,58 @@
     if (!location) return;
     $('panoramaLoading').hidden = false;
     $('streetViewNotice').hidden = true;
-    $('panoramaLoading').querySelector('strong').textContent = '360° görüntü hazırlanıyor…';
+    $('panoramaLoading').querySelector('strong').textContent = 'Gerçek sokak fotoğrafı hazırlanıyor…';
+
+    // CI builds cache Mapillary imagery locally; the access token is not shipped.
+    const photoPath = String(location.mapillary_photo || '').trim();
+    if (photoPath) {
+      const photo = $('mapillaryStreetPhoto');
+      photo.onload = () => {
+        state.mapillaryPhotoActive = true;
+        $('mapillaryStreetImage').hidden = false;
+        $('googleStreetView').hidden = true;
+        $('panoramaCanvas').hidden = true;
+        $('panoramaLoading').hidden = true;
+        $('streetViewNotice').hidden = true;
+        $('previousLocationButton').parentElement.hidden = true;
+        $('returnToStartButton').hidden = true;
+        $('touchHint').textContent = 'Gerçek Mapillary sokak fotoğrafı · Konumu haritada tahmin et';
+        const heading = Number(location.mapillary_compass_angle);
+        if (Number.isFinite(heading)) {
+          state.lon = heading;
+          $('compassDegrees').textContent = Math.round(heading) + '°';
+          const directions = ['KUZEY', 'KD', 'DOĞU', 'GD', 'GÜNEY', 'GB', 'BATI', 'KB'];
+          $('compassDirection').textContent = directions[Math.round(((heading % 360 + 360) % 360) / 45) % 8];
+          $('compassNeedle').style.transform = 'rotate(' + heading + 'deg)';
+        }
+        const imageId = String(location.mapillary_image_id || '');
+        const imageUrl = String(location.mapillary_image_url || (imageId
+          ? 'https://www.mapillary.com/app/?pKey=' + encodeURIComponent(imageId)
+          : 'https://www.mapillary.com/'));
+        const imageLink = $('mapillaryImageLink');
+        imageLink.href = imageUrl;
+        imageLink.textContent = (location.city || location.name || 'Mapillary') + ' fotoğrafı';
+        const creator = String(location.mapillary_creator || 'Mapillary katkıcısı');
+        const creatorId = String(location.mapillary_creator_id || '');
+        const creatorLink = $('mapillaryCreatorLink');
+        creatorLink.href = creatorId
+          ? 'https://www.mapillary.com/app/user/' + encodeURIComponent(creatorId)
+          : imageUrl;
+        creatorLink.textContent = creator;
+      };
+      photo.onerror = () => {
+        photo.removeAttribute('src');
+        loadGoogleOrLocalPanorama(location);
+      };
+      photo.src = './' + photoPath.replace(/^\/+/, '');
+      return;
+    }
+    await loadGoogleOrLocalPanorama(location);
+  }
+
+  async function loadGoogleOrLocalPanorama(location) {
+    $('panoramaLoading').hidden = false;
+    $('panoramaLoading').querySelector('strong').textContent = 'Çevre görüntüsü hazırlanıyor…';
     const keyConfigured = String(window.GOOGLE_MAPS_API_KEY || '').trim().length > 0;
     if (keyConfigured && await loadGoogleMapsScript()) {
       try {
@@ -591,21 +648,27 @@
   }
 
   function loadLocalOrProceduralPanorama(location) {
-    const localPath = location.panorama_file ? `./${String(location.panorama_file).replace(/^\//, '')}` : '';
+    const localPath = location.panorama_file ? './' + String(location.panorama_file).replace(/^\/+/, '') : '';
     if (localPath) {
       const image = new Image();
-      image.onload = () => { state.panoImage = image; $('panoramaLoading').hidden = true; drawPanoramaFrame(); };
-      image.onerror = () => { state.panoImage = null; $('panoramaLoading').hidden = true; drawPanoramaFrame(); };
+      image.onload = () => {
+        state.panoImage = image;
+        $('panoramaLoading').hidden = true;
+        $('streetViewNotice').hidden = true;
+        drawPanoramaFrame();
+      };
+      image.onerror = () => {
+        state.panoImage = null;
+        $('panoramaLoading').hidden = true;
+        drawPanoramaFrame();
+        $('streetViewNotice').textContent = 'Bu konumun gerçek sokak fotoğrafı bulunamadı.';
+        $('streetViewNotice').hidden = false;
+      };
       image.src = localPath;
     } else {
       $('panoramaLoading').hidden = true;
       drawPanoramaFrame();
-    }
-    if (!String(window.GOOGLE_MAPS_API_KEY || '').trim()) {
-      $('streetViewNotice').textContent = 'Google Street View için google-maps-config.js dosyasına API anahtarı ekleyin. Şu an yerel/prosedürel 360° görünüm kullanılıyor.';
-      $('streetViewNotice').hidden = false;
-    } else {
-      $('streetViewNotice').textContent = 'Bu koordinatta Google Street View bulunamadı; yerel/prosedürel görünüm kullanılıyor.';
+      $('streetViewNotice').textContent = 'Bu konumun gerçek sokak fotoğrafı bulunamadı.';
       $('streetViewNotice').hidden = false;
     }
   }
@@ -631,21 +694,16 @@
       ctx.drawImage(image, sourceX, sourceY, sx1, sourceHeight, 0, 0, width * sx1 / cropWidth, height);
       if (sx1 < cropWidth) ctx.drawImage(image, 0, sourceY, cropWidth - sx1, sourceHeight, width * sx1 / cropWidth, 0, width * (cropWidth - sx1) / cropWidth, height);
     } else {
-      const horizon = height * (0.52 + state.lat / 240);
-      const sky = ctx.createLinearGradient(0, 0, 0, horizon);
-      sky.addColorStop(0, '#081b32'); sky.addColorStop(1, '#23677a');
-      ctx.fillStyle = sky; ctx.fillRect(0, 0, width, height);
-      const ground = ctx.createLinearGradient(0, horizon, 0, height);
-      ground.addColorStop(0, '#315a4e'); ground.addColorStop(1, '#091d22');
-      ctx.fillStyle = ground; ctx.fillRect(0, horizon, width, height - horizon);
-      for (let i = -1; i < 24; i++) {
-        const x = ((i * 173 - state.lon * 3) % (width + 220) + width + 220) % (width + 220) - 100;
-        const h = 25 + ((i * 47) % 70);
-        ctx.fillStyle = ['#183b3e', '#315b52', '#456d61'][Math.abs(i) % 3];
-        ctx.fillRect(x, horizon - h, 16 + (Math.abs(i) % 4) * 10, h);
-      }
-      ctx.fillStyle = '#eafaff'; ctx.font = '12px Segoe UI, Arial';
-      ctx.fillText('PROSEDÜREL 360° ÇEVRE · ' + (state.current?.city || 'WORLD'), 18, height - 20);
+      const background = ctx.createLinearGradient(0, 0, 0, height);
+      background.addColorStop(0, '#0b1c2b');
+      background.addColorStop(1, '#02070c');
+      ctx.fillStyle = background;
+      ctx.fillRect(0, 0, width, height);
+      ctx.fillStyle = '#d8edf6';
+      ctx.textAlign = 'center';
+      ctx.font = '600 15px Segoe UI, Arial';
+      ctx.fillText('GERÇEK SOKAK GÖRÜNTÜSÜ BULUNAMADI', width / 2, height / 2);
+      ctx.textAlign = 'start';
     }
     $('compassDegrees').textContent = `${Math.round((state.lon % 360 + 360) % 360)}°`;
     const directions = ['KUZEY', 'KD', 'DOĞU', 'GD', 'GÜNEY', 'GB', 'BATI', 'KB'];
@@ -943,7 +1001,10 @@
       const data = await loadLocations();
       state.locations = Array.isArray(data) ? data : (data.locations || []);
       if (!state.locations.length) throw new Error('Konum listesi boş.');
-      $('datasetStatus').textContent = `${state.locations.length} konum hazır`;
+      const photoCount = state.locations.filter((location) => Boolean(location.mapillary_photo)).length;
+      $('datasetStatus').textContent = photoCount
+        ? state.locations.length + ' konum · ' + photoCount + ' gerçek fotoğraf'
+        : state.locations.length + ' konum · gerçek fotoğraf paketi boş';
       setModeButtonsEnabled(true);
     } catch (error) {
       console.error(error);
