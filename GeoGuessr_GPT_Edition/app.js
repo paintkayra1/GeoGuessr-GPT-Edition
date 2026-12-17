@@ -904,8 +904,8 @@
       setOnlineStatus('Parti bağlantı kütüphanesi yüklenemedi. İnternet bağlantısını kontrol et.', 'error');
       return;
     }
-    const code = ($('roomCodeInput').value || '').replace(/\\D/g, '').slice(0, 6);
-    if (!/^\\d{6}$/.test(code)) { setOnlineStatus('Parti kodu tam 6 rakam olmalı.', 'error'); return; }
+    const code = ($('roomCodeInput').value || '').replace(/\D/g, '').slice(0, 6);
+    if (!/^\d{6}$/.test(code)) { setOnlineStatus('Parti kodu tam 6 rakam olmalı.', 'error'); return; }
     closePartyPeer();
     const mp = state.multiplayer;
     mp.playerName = ($('playerNameInput').value || 'Gezgin').trim().slice(0, 18) || 'Gezgin';
