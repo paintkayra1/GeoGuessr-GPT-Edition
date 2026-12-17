@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#06111f">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="description" content="GeoGuessr GPT Edition – Dünyayı keşfet, konumu tahmin et.">
+  <title>GeoGuessr GPT Edition</title>
+  <link rel="icon" href="./images/menu_bg.png" type="image/png">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <div id="appShell" class="app-shell">
+    <main id="menuScreen" class="screen menu-screen" aria-label="Ana menü">
+      <div class="menu-background" aria-hidden="true"></div>
+      <div class="menu-vignette" aria-hidden="true"></div>
+
+      <section class="menu-panel glass-panel">
+        <div class="brand-lockup">
+          <div class="brand-orbit" aria-hidden="true"><span></span><span></span><span></span></div>
+          <p class="brand-kicker">WORLD EXPLORATION SYSTEM</p>
+          <h1>GeoGuessr <span>GPT</span><small>EDITION</small></h1>
+          <p class="brand-subtitle">Dünyayı keşfet. İpuçlarını çöz. Konumu bul.</p>
+        </div>
+
+        <div class="menu-section-heading">
+          <span>OYUN MODLARI</span>
+          <span class="heading-line"></span>
+        </div>
+
+        <div id="modeButtons" class="mode-list">
+          <button class="mode-button" type="button" data-mode="classic">
+            <span class="mode-icon" aria-hidden="true">◎</span>
+            <span class="mode-copy"><strong>Klasik Mod</strong><small>5 tur · 25.000 puan</small></span>
+            <span class="mode-arrow" aria-hidden="true">›</span>
+          </button>
+          <button class="mode-button" type="button" data-mode="country">
+            <span class="mode-icon" aria-hidden="true">⚑</span>
+            <span class="mode-copy"><strong>Ülke Serisi</strong><small>Doğru ülkeyi bul, serini büyüt</small></span>
+            <span class="mode-arrow" aria-hidden="true">›</span>
+          </button>
+          <button class="mode-button" type="button" data-mode="blitz">
+            <span class="mode-icon" aria-hidden="true">◷</span>
+            <span class="mode-copy"><strong>Zamana Karşı</strong><small>30 saniyelik hızlı turlar</small></span>
+            <span class="mode-arrow" aria-hidden="true">›</span>
+          </button>
+          <button class="mode-button" type="button" data-mode="nmpz">
+            <span class="mode-icon" aria-hidden="true">⌖</span>
+            <span class="mode-copy"><strong>NMPZ Modu</strong><small>Hareket yok · Pan yok · Zoom yok</small></span>
+            <span class="mode-arrow" aria-hidden="true">›</span>
+          </button>
+          <button class="mode-button" type="button" data-mode="turkey">
+            <span class="mode-icon" aria-hidden="true">✦</span>
+            <span class="mode-copy"><strong>Türkiye Özel Haritası</strong><small>Anadolu'yu şehir şehir keşfet</small></span>
+            <span class="mode-arrow" aria-hidden="true">›</span>
+          </button>
+        </div>
+
+        <div class="menu-footer">
+          <span class="connection-dot"></span>
+          <span id="datasetStatus">Konum verileri yükleniyor…</span>
+          <span class="footer-separator">·</span>
+          <span>GPT EDITION</span>
+        </div>
+        <div id="menuImageWarning" class="notice notice-warning" role="status" hidden>
+          Ana menü görseli için <code>images/menu_bg.png</code> dosyasını ekleyin.
+        </div>
+      </section>
+
+      <div class="menu-utility-bar">
+        <button id="openProfileButton" class="utility-button" type="button"><span aria-hidden="true">◉</span> Profil &amp; Senkronizasyon</button>
+        <button id="openAchievementsButton" class="utility-button" type="button"><span aria-hidden="true">✧</span> Başarımlar</button>
+      <button id="openOnlineButton" class="utility-button online-utility-button" type="button"><span aria-hidden="true">⌁</span> Çevrim içi oyna</button>
+      </div>
+    </main>
+
+    <main id="gameScreen" class="screen game-screen" hidden aria-label="Oyun ekranı">
+      <div class="game-topbar glass-panel">
+        <button id="backToMenuButton" class="icon-button" type="button" aria-label="Ana menüye dön">‹</button>
+        <div class="round-info">
+          <strong id="modeTitle">Klasik Mod</strong>
+          <span id="roundLabel">TUR 1 / 5</span>
+        </div>
+        <div class="score-chip"><small>SKOR</small><strong id="scoreValue">0</strong></div>
+        <div id="timerPanel" class="timer-chip" hidden><small>SÜRE</small><strong id="timerValue">30</strong></div>
+      </div>
+
+      <section id="panoramaStage" class="panorama-stage" aria-label="360 derece çevre görüntüsü">
+        <div id="panoramaCanvasHost" class="panorama-canvas-host">
+          <canvas id="panoramaCanvas" aria-label="Panorama görüntüsü"></canvas>
+          <div id="googleStreetView" class="google-street-view" hidden></div>
+          <div id="panoramaLoading" class="panorama-loading"><span class="loading-orbit"></span><strong>Çevre hazırlanıyor…</strong></div>
+          <div id="panoramaHint" class="panorama-hint" hidden></div>
+          <div id="streetViewNotice" class="street-view-notice" hidden></div>
+        </div>
+        <div class="panorama-top-overlay">
+          <div class="compass-widget glass-panel">
+            <div class="compass-rose"><span>N</span><i id="compassNeedle"></i></div>
+            <div class="compass-reading"><strong id="compassDegrees">0°</strong><small id="compassDirection">KUZEY</small></div>
+          </div>
+          <button id="returnToStartButton" class="glass-control" type="button" title="Başlangıç noktasına dön">↺ <span>Başlangıca dön</span></button>
+        </div>
+        <div class="panorama-bottom-overlay">
+          <div class="movement-controls">
+            <button id="previousLocationButton" class="glass-control" type="button" aria-label="Önceki görünüm">‹</button>
+            <button id="nextLocationButton" class="glass-control" type="button" aria-label="Sonraki görünüm">›</button>
+          </div>
+          <div id="touchHint" class="touch-hint">360° bakmak için sürükle · Yakınlaştırmak için iki parmak kullan</div>
+        </div>
+      </section>
+
+      <div class="game-bottom-bar">
+        <div class="location-clue glass-panel">
+          <small>COĞRAFİ İPUCU</small>
+          <p id="locationHint">Çevreni incele ve konumu tahmin et.</p>
+        </div>
+        <button id="openMapButton" class="open-map-button" type="button">
+          <span aria-hidden="true">⌖</span><span>HARİTAYI AÇ</span>
+        </button>
+      </div>
+      <div id="countryChoices" class="country-choices" hidden></div>
+    </main>
+
+    <section id="mapOverlay" class="overlay-screen map-overlay" hidden aria-label="Tahmin haritası">
+      <header class="overlay-header glass-panel">
+        <button id="closeMapButton" class="icon-button" type="button" aria-label="Haritayı kapat">×</button>
+        <div><strong>Tahmin Haritası</strong><small>Haritaya dokunarak tahmin pini bırak</small></div>
+        <button id="mapSizeButton" class="map-size-button" type="button" aria-label="Harita boyutunu değiştir">⛶</button>
+      </header>
+      <div id="leafletMap" class="leaflet-map" aria-label="Dünya haritası"></div>
+      <div class="map-footer glass-panel">
+        <div class="map-instruction"><span class="map-pin-dot"></span><span id="mapInstruction">Tahmin konumunu seç</span></div>
+        <button id="submitGuessButton" class="guess-button" type="button" disabled>TAHMİN ET <span>(GUESS)</span></button>
+      </div>
+    </section>
+
+    <section id="resultOverlay" class="overlay-screen result-overlay" hidden aria-label="Tur sonucu">
+      <div class="result-card glass-panel">
+        <div id="perfectBadge" class="perfect-badge" hidden>✦ 5K PERFECT – GPT MASTER! ✦</div>
+        <p class="result-kicker">TUR SONUCU</p>
+        <h2 id="resultTitle">Harika keşif!</h2>
+        <div class="result-score"><strong id="roundScoreValue">0</strong><span>PUAN</span></div>
+        <div class="result-details">
+          <div><small>MESAFE</small><strong id="distanceValue">0 km</strong></div>
+          <div><small>GERÇEK KONUM</small><strong id="actualLocationValue">—</strong></div>
+          <div><small>ÜLKE</small><strong id="actualCountryValue">—</strong></div>
+        </div>
+        <button id="nextRoundButton" class="guess-button" type="button">SONRAKİ TUR <span>→</span></button>
+      </div>
+    </section>
+
+    <section id="profileOverlay" class="overlay-screen modal-overlay" hidden aria-label="Profil ve senkronizasyon">
+      <div class="modal-card glass-panel">
+        <button class="modal-close icon-button" type="button" data-close="profileOverlay" aria-label="Kapat">×</button>
+        <p class="result-kicker">OYUNCU MERKEZİ</p>
+        <h2>Profil &amp; Senkronizasyon</h2>
+        <p class="modal-description">Masaüstü ve Android arasında ilerlemeni aynı kayıt dosyasıyla taşı.</p>
+        <div class="profile-stats-grid">
+          <div><small>OYUN</small><strong id="profileGames">0</strong></div>
+          <div><small>EN YÜKSEK</small><strong id="profileBest">0</strong></div>
+          <div><small>ORTALAMA</small><strong id="profileAverage">0</strong></div>
+          <div><small>ÜLKE SERİSİ</small><strong id="profileStreak">0</strong></div>
+        </div>
+        <button id="exportSaveButton" class="modal-action primary-action" type="button">KAYDI DIŞA AKTAR</button>
+        <label class="modal-action secondary-action" for="importSaveInput">KAYDI İÇE AKTAR</label>
+        <input id="importSaveInput" type="file" accept="application/json,.json" hidden>
+        <p class="file-format-note">Dosya adı: <code>gpt_edition_save.json</code></p>
+      </div>
+    </section>
+
+
+    <section id="onlineOverlay" class="overlay-screen modal-overlay" hidden aria-label="Çevrim içi oda">
+      <div class="modal-card glass-panel online-card">
+        <button class="modal-close icon-button" type="button" data-close="onlineOverlay" aria-label="Kapat">×</button>
+        <p class="result-kicker">CROSS-PLATFORM MULTIPLAYER</p>
+        <h2>Arkadaşınla oyna</h2>
+        <p class="modal-description">Windows EXE ve Android aynı oda koduyla bağlanır. Oda sunucusu çevrim içi olmalıdır.</p>
+        <label class="online-label" for="playerNameInput">Oyuncu adı</label>
+        <input id="playerNameInput" class="online-input" maxlength="18" autocomplete="nickname" placeholder="Oyuncu" value="Gezgin">
+        <label class="online-label" for="roomCodeInput">Oda kodu</label>
+        <input id="roomCodeInput" class="online-input room-code-input" maxlength="6" autocomplete="off" placeholder="Örn. A7K9Q2">
+        <div class="online-actions">
+          <button id="createRoomButton" class="modal-action primary-action" type="button">ODA OLUŞTUR</button>
+          <button id="joinRoomButton" class="modal-action secondary-action" type="button">KODLA KATIL</button>
+        </div>
+        <div id="onlineRoomPanel" class="online-room-panel" hidden>
+          <div class="room-code-line"><small>ODA KODUN</small><strong id="onlineRoomCode">------</strong></div>
+          <div id="onlinePlayersList" class="online-players-list"></div>
+          <button id="startOnlineGameButton" class="guess-button" type="button" disabled>OYUNU BAŞLAT · 5 TUR</button>
+        </div>
+        <p id="onlineStatus" class="online-status" role="status">Bağlantı kurulmadı.</p>
+      </div>
+    </section>
+
+    <section id="achievementsOverlay" class="overlay-screen modal-overlay" hidden aria-label="Başarımlar">
+      <div class="modal-card glass-panel achievements-card">
+        <button class="modal-close icon-button" type="button" data-close="achievementsOverlay" aria-label="Kapat">×</button>
+        <p class="result-kicker">ROZET KOLEKSİYONU</p>
+        <h2>Başarımlar</h2>
+        <div id="achievementList" class="achievement-list"></div>
+      </div>
+    </section>
+
+    <div id="toastMessage" class="toast-message" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+  <script src="./google-maps-config.js"></script>
+  <script src="./multiplayer-config.js"></script>
+  <script src="./app.js" defer></script>
+</body>
+</html>

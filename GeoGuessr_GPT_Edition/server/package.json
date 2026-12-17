@@ -1,0 +1,9 @@
+{
+  "name": "geoguessr-gpt-edition-multiplayer-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "WebSocket room server for GeoGuessr GPT Edition desktop and Android cross-play",
+  "engines": { "node": ">=20" },
+  "scripts": { "start": "node server.js" },
+  "dependencies": { "ws": "8.18.3" }
+}

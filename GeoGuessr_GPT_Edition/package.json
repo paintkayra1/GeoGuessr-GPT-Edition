@@ -1,0 +1,35 @@
+{
+  "name": "geoguessr-gpt-edition-android",
+  "version": "1.0.0",
+  "private": true,
+  "description": "GeoGuessr GPT Edition Android app built with Capacitor and vanilla web technologies.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "cap:add:android": "cap add android",
+    "cap:sync": "cap sync android",
+    "cap:open": "cap open android",
+    "android:debug": "cd android && gradlew.bat assembleDebug",
+    "android:debug:unix": "cd android && ./gradlew assembleDebug",
+    "sync": "cap sync",
+    "android": "cap open android",
+    "server": "node server/server.js",
+    "server:dev": "node --watch server/server.js"
+  },
+  "dependencies": {
+    "@capacitor/android": "9.2.0",
+    "@capacitor/core": "9.2.0",
+    "@capacitor/filesystem": "9.0.0",
+    "@capacitor/haptics": "9.0.0",
+    "@capacitor/share": "9.0.2",
+    "@capacitor/status-bar": "9.0.2",
+    "leaflet": "1.9.4",
+    "three": "0.187.0",
+    "ws": "8.18.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.0"
+  }
+}

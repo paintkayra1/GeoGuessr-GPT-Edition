@@ -1,0 +1,4 @@
+# Python 3.10+ recommended
+PyQt6>=6.7.1
+PyQt6-WebEngine>=6.7.0
+PyInstaller>=6.10.0
