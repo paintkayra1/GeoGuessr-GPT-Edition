@@ -1,6 +1,6 @@
 /* GeoGuessr GPT Edition - shared desktop/Android game runtime.
- * Google Street View is loaded only through the official Maps JavaScript API.
- * A user-provided API key is required; no Google imagery is downloaded or cached.
+ * Street imagery is loaded from Mapillary photos bundled during the build.
+ * No Google Maps API key is required.
  */
 (function () {
   'use strict';
@@ -253,9 +253,8 @@
     }
     state.multiplayer.active = false;
     state.mode = mode;
-    const hasRealImagery = String(window.GOOGLE_MAPS_API_KEY || '').trim().length > 0;
     const imageLocations = state.locations.filter((location) =>
-      Boolean(location.mapillary_photo || location.mapillary_image_id) || hasRealImagery
+      Boolean(location.mapillary_photo || location.mapillary_image_id)
     );
     const candidates = mode === 'turkey'
       ? imageLocations.filter((location) => location.country_code === 'TR' || location.map_scope === 'turkey')
@@ -601,7 +600,7 @@
       frame.onerror = () => {
         frame.hidden = true;
         frame.removeAttribute('src');
-        loadGoogleOrLocalPanorama(location);
+        loadLocalOrProceduralPanorama(location);
       };
       frame.src = embedUrl;
       return;
@@ -645,7 +644,7 @@
       };
       photo.onerror = () => {
         photo.removeAttribute('src');
-        loadGoogleOrLocalPanorama(location);
+        loadLocalOrProceduralPanorama(location);
       };
       photo.src = './' + photoPath.replace(/^\/+/, '');
       return;
@@ -653,44 +652,8 @@
     await loadGoogleOrLocalPanorama(location);
   }
 
-  async function loadGoogleOrLocalPanorama(location) {
-    $('panoramaLoading').hidden = false;
-    $('panoramaLoading').querySelector('strong').textContent = 'Çevre görüntüsü hazırlanıyor…';
-    const keyConfigured = String(window.GOOGLE_MAPS_API_KEY || '').trim().length > 0;
-    if (keyConfigured && await loadGoogleMapsScript()) {
-      try {
-        const library = await window.google.maps.importLibrary('streetView');
-        const service = new library.StreetViewService();
-        service.getPanorama({ location: { lat: location.latitude, lng: location.longitude }, radius: 700 }, (data, status) => {
-          if (status === window.google.maps.StreetViewStatus.OK && data?.location?.pano) {
-            const host = $('googleStreetView');
-            host.hidden = false;
-            $('panoramaCanvas').hidden = true;
-            state.googlePano = new library.StreetViewPanorama(host, {
-              pano: data.location.pano,
-              pov: { heading: 0, pitch: 0 },
-              zoom: 0,
-              addressControl: false,
-              fullscreenControl: false,
-              enableCloseButton: false,
-              linksControl: state.mode !== 'nmpz',
-              panControl: state.mode !== 'nmpz',
-              zoomControl: state.mode !== 'nmpz',
-              clickToGo: state.mode !== 'nmpz',
-              scrollwheel: state.mode !== 'nmpz',
-              motionTracking: false
-            });
-            $('panoramaLoading').hidden = true;
-            $('streetViewNotice').hidden = true;
-          } else {
-            loadLocalOrProceduralPanorama(location);
-          }
-        });
-        return;
-      } catch (error) {
-        console.warn('Google Street View initialization failed:', error);
-      }
-    }
+  function loadGoogleOrLocalPanorama(location) {
+    // Google Street View requires a paid API key. Use only bundled imagery here.
     loadLocalOrProceduralPanorama(location);
   }
 
