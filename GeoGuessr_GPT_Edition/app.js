@@ -637,7 +637,7 @@
     $('panoramaCanvas').hidden = true;
     $('panoramaLoading').hidden = true;
     $('mapillaryImageLink').href = 'https://www.mapillary.com/app/?pKey=' + encodeURIComponent(imageId);
-    $('mapillaryImageLink').textContent = (state.current.city || state.current.name || 'Mapillary') + ' · ' + (nextIndex + 1) + '/' + ids.length;
+    $('mapillaryImageLink').textContent = 'Sokak görüntüsü';
     $('touchHint').textContent = 'Sokak boyunca ilerle · ' + (nextIndex + 1) + '/' + ids.length;
     frame.src = mapillaryEmbedUrl(imageId);
   }
@@ -718,7 +718,7 @@
       : 'https://www.mapillary.com/'));
     const imageLink = $('mapillaryImageLink');
     imageLink.href = imageUrl;
-    imageLink.textContent = (location.city || location.name || 'Mapillary') + ' fotoğrafı';
+    imageLink.textContent = 'Sokak görüntüsü';
     const creator = String(location.mapillary_creator || 'Mapillary katkıcısı');
     const creatorId = String(location.mapillary_creator_id || '');
     const creatorLink = $('mapillaryCreatorLink');
