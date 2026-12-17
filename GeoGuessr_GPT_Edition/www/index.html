@@ -92,7 +92,6 @@
         <div id="panoramaCanvasHost" class="panorama-canvas-host">
           <canvas id="panoramaCanvas" aria-label="Sokak görüntüsü"></canvas>
           <div id="mapillaryStreetImage" class="mapillary-street-image" hidden>
-            <iframe id="mapillaryStreetFrame" class="mapillary-street-frame" title="Mapillary gerçek sokak görüntüsü" allowfullscreen loading="lazy" referrerpolicy="strict-origin-when-cross-origin" hidden></iframe>
             <img id="mapillaryStreetPhoto" alt="Mapillary gerçek sokak fotoğrafı">
             <div class="mapillary-attribution">
               <a id="mapillaryImageLink" href="https://www.mapillary.com/" target="_blank" rel="noopener noreferrer">Mapillary fotoğrafı</a>
@@ -101,7 +100,6 @@
               <span> · CC BY-SA 4.0</span>
             </div>
           </div>
-          <div id="googleStreetView" class="google-street-view" hidden></div>
           <div id="panoramaLoading" class="panorama-loading"><span class="loading-orbit"></span><strong>Çevre hazırlanıyor…</strong></div>
           <div id="panoramaHint" class="panorama-hint" hidden></div>
           <div id="streetViewNotice" class="street-view-notice" hidden></div>
@@ -218,7 +216,6 @@
   </div>
 
   <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
-  <script src="./google-maps-config.js"></script>
   <script src="./multiplayer-config.js"></script>
   <script src="./app.js" defer></script>
 </body>
