@@ -142,6 +142,49 @@
     return result;
   }
 
+  const PROFILE_KEY = 'gpt_edition_player_profile';
+  const playerProfile = { name: 'Gezgin', photo: '' };
+  function loadPlayerProfile() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PROFILE_KEY) || '{}');
+      if (typeof saved.name === 'string' && saved.name.trim()) playerProfile.name = saved.name.trim().slice(0, 18);
+      if (typeof saved.photo === 'string' && saved.photo.startsWith('data:image/')) playerProfile.photo = saved.photo;
+    } catch (_) { /* keep defaults */ }
+    const nameInput = $('profileNameInput');
+    const avatar = $('profileAvatarPreview');
+    if (nameInput) nameInput.value = playerProfile.name;
+    if (avatar && playerProfile.photo) avatar.src = playerProfile.photo;
+    const roomName = $('playerNameInput');
+    if (roomName) roomName.value = playerProfile.name;
+  }
+  function savePlayerProfile() {
+    const field = $('profileNameInput');
+    playerProfile.name = (field && field.value.trim() || 'Gezgin').slice(0, 18);
+    try { localStorage.setItem(PROFILE_KEY, JSON.stringify(playerProfile)); } catch (_) { toast('Profil fotoğrafı çok büyük. Daha küçük bir fotoğraf seç.'); return; }
+    const roomName = $('playerNameInput');
+    if (roomName) roomName.value = playerProfile.name;
+    toast('Profil kaydedildi.');
+  }
+  function readProfilePhoto(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    if (file.size > 5 * 1024 * 1024) { toast('Fotoğraf en fazla 5 MB olabilir.'); return; }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const image = new Image();
+      image.onload = () => {
+        const canvas = document.createElement('canvas');
+        const scale = Math.min(1, 320 / Math.max(image.width, image.height));
+        canvas.width = Math.max(1, Math.round(image.width * scale));
+        canvas.height = Math.max(1, Math.round(image.height * scale));
+        canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
+        playerProfile.photo = canvas.toDataURL('image/jpeg', 0.78);
+        $('profileAvatarPreview').src = playerProfile.photo;
+      };
+      image.src = String(reader.result);
+    };
+    reader.readAsDataURL(file);
+  }
+
   function updateProfile() {
     const stats = state.save.stats;
     $('profileGames').textContent = String(stats.gamesPlayed || 0);
@@ -304,8 +347,8 @@
       ? `DOĞRU ÜLKE SERİSİ · ${state.streak}`
       : `TUR ${state.round} / ${maxRounds()}`;
     $('scoreValue').textContent = state.total.toLocaleString('tr-TR');
-    $('locationHint').textContent = state.current.hint || 'Çevreni incele ve konumu tahmin et.';
-    $('panoramaHint').textContent = `${state.current.city || ''}${state.current.region ? ', ' + state.current.region : ''}`;
+    $('locationHint').textContent = 'Yol, tabelalar ve çevredeki ayrıntılara bak. Konumu bul!';
+    $('panoramaHint').textContent = 'Konumu tahmin et';
     $('panoramaHint').hidden = true;
     $('submitGuessButton').disabled = true;
     $('mapInstruction').textContent = 'Tahmin konumunu seç';
@@ -877,10 +920,14 @@
     $('previousLocationButton').addEventListener('click', () => rotateView(-45));
     $('nextLocationButton').addEventListener('click', () => rotateView(45));
     $('backToMenuButton').addEventListener('click', returnToMenu);
-    $('openProfileButton').addEventListener('click', () => { updateProfile(); $('profileOverlay').hidden = false; });
+    $('openProfileButton').addEventListener('click', () => { loadPlayerProfile(); updateProfile(); $('profileOverlay').hidden = false; });
+    $('saveProfileButton').addEventListener('click', savePlayerProfile);
+    $('profilePhotoInput').addEventListener('change', (event) => readProfilePhoto(event.target.files[0]));
     $('openAchievementsButton').addEventListener('click', () => { updateProfile(); $('achievementsOverlay').hidden = false; });
     $('openOnlineButton').addEventListener('click', openOnlinePanel);
     $('createRoomButton').addEventListener('click', createOnlineRoom);
+    loadPlayerProfile();
+    $('playerNameInput').value = playerProfile.name;
     $('joinRoomButton').addEventListener('click', joinOnlineRoom);
     $('startOnlineGameButton').addEventListener('click', startOnlineMatch);
     document.querySelectorAll('[data-close]').forEach((button) => {
@@ -933,7 +980,8 @@
   }
 
   async function initialize() {
-    bindEvents();
+    loadPlayerProfile();
+  bindEvents();
     state.bridgeReady = initializeDesktopBridge();
     loadStoredSave();
     setModeButtonsEnabled(false);
