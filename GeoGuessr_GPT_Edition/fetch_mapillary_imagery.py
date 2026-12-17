@@ -27,7 +27,7 @@ def api_images(lat: float, lon: float, token: str) -> list[dict]:
         "lng": str(lon),
         "radius": "50",
         "limit": "10",
-        "fields": "id,thumb_2048_url,thumb_1024_url,creator,computed_geometry,captured_at,compass_angle,camera_type",
+        "fields": "id,thumb_2048_url,thumb_1024_url,creator.username,creator.id,computed_geometry,captured_at,compass_angle,camera_type",
         "access_token": token,
     }
     request = Request(
