@@ -477,8 +477,11 @@
     const host = $('leafletMap');
     host.innerHTML = '';
     state.map = window.L.map(host, { worldCopyJump: true, minZoom: 2 }).setView([20, 0], 2);
-    window.L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap contributors &copy; CARTO', maxZoom: 19, subdomains: 'abcd'
+    window.L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19,
+      minZoom: 2,
+      noWrap: false
     }).addTo(state.map);
     state.map.on('click', (event) => setGuess(event.latlng.lat, event.latlng.lng));
   }
