@@ -199,7 +199,7 @@
         <label class="online-label" for="playerNameInput">Oyuncu adı</label>
         <input id="playerNameInput" class="online-input" maxlength="18" autocomplete="nickname" placeholder="Oyuncu" value="Gezgin">
         <label class="online-label" for="roomCodeInput">Oda kodu</label>
-        <input id="roomCodeInput" class="online-input room-code-input" maxlength="6" autocomplete="off" placeholder="Örn. A7K9Q2">
+        <input id="roomCodeInput" class="online-input room-code-input" maxlength="6" inputmode="numeric" pattern="[0-9]{6}" autocomplete="off" placeholder="6 haneli kod">
         <div class="online-actions">
           <button id="createRoomButton" class="modal-action primary-action" type="button">ODA OLUŞTUR</button>
           <button id="joinRoomButton" class="modal-action secondary-action" type="button">KODLA KATIL</button>
@@ -226,7 +226,7 @@
   </div>
 
   <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
-  <script src="./multiplayer-config.js"></script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
   <script src="./app.js" defer></script>
 </body>
 </html>
