@@ -981,7 +981,7 @@
 
   async function initialize() {
     loadPlayerProfile();
-  bindEvents();
+    bindEvents();
     state.bridgeReady = initializeDesktopBridge();
     loadStoredSave();
     setModeButtonsEnabled(false);
