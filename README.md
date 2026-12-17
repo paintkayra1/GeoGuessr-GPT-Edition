@@ -1,1 +1,1 @@
-
+GeoGuessr GPT Edition
