@@ -324,7 +324,7 @@
     $('countryChoices').hidden = mode !== 'country';
     $('openMapButton').hidden = mode === 'country';
     showScreen('gameScreen');
-    playGeoGuessrTransition('İLK KONUM YÜKLENİYOR', nextRound);
+    nextRound();
   }
 
   function maxRounds() {
@@ -333,7 +333,12 @@
     return Infinity;
   }
 
-  function nextRound() {
+  function nextRound(skipTransition = false) {
+    if (!skipTransition) {
+      const title = state.round === 0 ? 'İLK KONUM YÜKLENİYOR' : 'YENİ TUR YÜKLENİYOR';
+      playGeoGuessrTransition(title, () => nextRound(true));
+      return;
+    }
     window.clearInterval(state.timer);
     if (state.mode !== 'country' && state.round >= maxRounds()) {
       finishGame();
@@ -405,7 +410,7 @@
           playTone(780, 0.12);
           persist();
           toast('Doğru! Ülke serisi: ' + state.streak);
-          playGeoGuessrTransition('SERİ DEVAM EDİYOR', nextRound);
+          nextRound();
         } else {
           state.save.stats.currentCountryStreak = 0;
           toast('Yanlış ülke. Seri sona erdi. Doğru cevap: ' + state.current.country);
@@ -457,11 +462,9 @@
   function continueAfterResult() {
     if (state.transitionLocked) return;
     if (state.gameEnded) { returnToMenu(); return; }
-    playGeoGuessrTransition('YENİ TUR HAZIRLANIYOR', () => {
-      $('resultOverlay').hidden = true;
-      if (state.round >= maxRounds() && state.mode !== 'country') finishGame();
-      else nextRound();
-    });
+    $('resultOverlay').hidden = true;
+    if (state.round >= maxRounds() && state.mode !== 'country') finishGame();
+    else nextRound();
   }
 
   function submitGuess(timedOut = false) {
