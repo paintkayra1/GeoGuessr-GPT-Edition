@@ -71,9 +71,9 @@
       </section>
 
       <div class="menu-utility-bar">
-        <button id="openProfileButton" class="utility-button" type="button"><span aria-hidden="true">◉</span> Profil &amp; Senkronizasyon</button>
+        <button id="openProfileButton" class="utility-button" type="button"><span aria-hidden="true">◉</span> Profilim</button>
         <button id="openAchievementsButton" class="utility-button" type="button"><span aria-hidden="true">✧</span> Başarımlar</button>
-      <button id="openOnlineButton" class="utility-button online-utility-button" type="button"><span aria-hidden="true">⌁</span> Çevrim içi oyna</button>
+      <button id="openOnlineButton" class="utility-button online-utility-button" type="button"><span aria-hidden="true">⌁</span> Parti / Çok oyunculu</button>
       </div>
     </main>
 
@@ -122,8 +122,8 @@
 
       <div class="game-bottom-bar">
         <div class="location-clue glass-panel">
-          <small>COĞRAFİ İPUCU</small>
-          <p id="locationHint">Çevreni incele ve konumu tahmin et.</p>
+          <small>KEŞFET VE TAHMİN ET</small>
+          <p id="locationHint">Yol, tabelalar ve çevredeki ayrıntılara bak. Konumu bul!</p>
         </div>
         <button id="openMapButton" class="open-map-button" type="button">
           <span aria-hidden="true">⌖</span><span>HARİTAYI AÇ</span>
@@ -164,8 +164,18 @@
       <div class="modal-card glass-panel">
         <button class="modal-close icon-button" type="button" data-close="profileOverlay" aria-label="Kapat">×</button>
         <p class="result-kicker">OYUNCU MERKEZİ</p>
-        <h2>Profil &amp; Senkronizasyon</h2>
-        <p class="modal-description">Masaüstü ve Android arasında ilerlemeni aynı kayıt dosyasıyla taşı.</p>
+        <h2>Profilim</h2>
+        <p class="modal-description">Oyuncu adını ve profil fotoğrafını düzenle.</p>
+        <div class="profile-editor">
+          <img id="profileAvatarPreview" class="profile-avatar" alt="Profil fotoğrafı" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='50' fill='%23133d52'/%3E%3Ccircle cx='50' cy='37' r='18' fill='%237deaff'/%3E%3Cpath d='M16 94c2-22 15-34 34-34s32 12 34 34' fill='%237deaff'/%3E%3C/svg%3E">
+          <div class="profile-edit-fields">
+            <label class="online-label" for="profileNameInput">Oyuncu adı</label>
+            <input id="profileNameInput" class="online-input" maxlength="18" autocomplete="nickname" placeholder="Oyuncu adın">
+            <label class="modal-action secondary-action profile-photo-label" for="profilePhotoInput">FOTOĞRAF SEÇ</label>
+            <input id="profilePhotoInput" type="file" accept="image/*" hidden>
+          </div>
+        </div>
+        <button id="saveProfileButton" class="modal-action primary-action" type="button">PROFİLİ KAYDET</button>
         <div class="profile-stats-grid">
           <div><small>OYUN</small><strong id="profileGames">0</strong></div>
           <div><small>EN YÜKSEK</small><strong id="profileBest">0</strong></div>
