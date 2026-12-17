@@ -88,3 +88,16 @@ button:focus-visible,.secondary-action:focus-visible{outline:2px solid var(--cya
 .leaflet-container{color:#263238}
 .leaflet-control-attribution{font-size:10px!important;background:rgba(255,255,255,.82)!important;color:#34434a!important}
 .leaflet-control-attribution a{color:#1769aa!important}
+
+/* Player profile editor and upgraded menu presentation */
+.profile-editor{display:flex;align-items:center;gap:16px;margin:18px 0;text-align:left}
+.profile-avatar{width:92px;height:92px;flex:0 0 92px;border-radius:50%;object-fit:cover;border:3px solid #56eaff;box-shadow:0 0 24px #56eaff35;background:#123449}
+.profile-edit-fields{flex:1;min-width:0}
+.profile-photo-label{text-align:center;cursor:pointer}
+#saveProfileButton{cursor:pointer}
+.menu-panel{border-color:rgba(86,234,255,.38);box-shadow:0 24px 80px #0009,inset 0 1px #ffffff18}
+.brand-lockup h1{letter-spacing:-.04em;text-shadow:0 4px 24px #0008}
+.mode-button{min-height:64px;background:linear-gradient(110deg,#12364a99,#071b2d99);border-color:#80eaff30}
+.mode-button:hover{box-shadow:0 8px 26px #18d7b52b}
+.menu-utility-bar .utility-button{backdrop-filter:blur(12px);background:#0b2638d9;border-color:#69dff055}
+@media(orientation:portrait){.profile-editor{align-items:flex-start}.profile-avatar{width:76px;height:76px;flex-basis:76px}}
