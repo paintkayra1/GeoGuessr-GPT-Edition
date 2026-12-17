@@ -88,9 +88,18 @@
         <div id="timerPanel" class="timer-chip" hidden><small>SÜRE</small><strong id="timerValue">30</strong></div>
       </div>
 
-      <section id="panoramaStage" class="panorama-stage" aria-label="360 derece çevre görüntüsü">
+      <section id="panoramaStage" class="panorama-stage" aria-label="Gerçek sokak görüntüsü">
         <div id="panoramaCanvasHost" class="panorama-canvas-host">
-          <canvas id="panoramaCanvas" aria-label="Panorama görüntüsü"></canvas>
+          <canvas id="panoramaCanvas" aria-label="Sokak görüntüsü"></canvas>
+          <div id="mapillaryStreetImage" class="mapillary-street-image" hidden>
+            <img id="mapillaryStreetPhoto" alt="Mapillary gerçek sokak fotoğrafı">
+            <div class="mapillary-attribution">
+              <a id="mapillaryImageLink" href="https://www.mapillary.com/" target="_blank" rel="noopener noreferrer">Mapillary fotoğrafı</a>
+              <span> · Fotoğrafçı: </span>
+              <a id="mapillaryCreatorLink" href="https://www.mapillary.com/" target="_blank" rel="noopener noreferrer">Mapillary katkıcısı</a>
+              <span> · CC BY-SA 4.0</span>
+            </div>
+          </div>
           <div id="googleStreetView" class="google-street-view" hidden></div>
           <div id="panoramaLoading" class="panorama-loading"><span class="loading-orbit"></span><strong>Çevre hazırlanıyor…</strong></div>
           <div id="panoramaHint" class="panorama-hint" hidden></div>
