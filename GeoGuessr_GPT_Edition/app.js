@@ -527,6 +527,9 @@
     $('googleStreetView').hidden = true;
     $('mapillaryStreetImage').hidden = true;
     $('mapillaryStreetPhoto').removeAttribute('src');
+    $('mapillaryStreetPhoto').hidden = false;
+    $('mapillaryStreetFrame').hidden = true;
+    $('mapillaryStreetFrame').removeAttribute('src');
     $('previousLocationButton').parentElement.hidden = false;
     $('returnToStartButton').hidden = false;
     $('touchHint').textContent = '360° bakmak için sürükle · Yakınlaştırmak için iki parmak kullan';
@@ -561,8 +564,48 @@
 
     // CI builds cache Mapillary imagery locally; the access token is not shipped.
     const photoPath = String(location.mapillary_photo || '').trim();
+    const imageId = String(location.mapillary_image_id || '');
+    if (!photoPath && imageId) {
+      const frame = $('mapillaryStreetFrame');
+      const embedUrl = String(location.mapillary_embed_url || (
+        'https://www.mapillary.com/embed?image_key=' + encodeURIComponent(imageId)
+        + '&map_style=Mapillary+dark&style=classic&x=0.5&y=0.5'
+      ));
+      frame.onload = () => {
+        state.mapillaryPhotoActive = true;
+        $('mapillaryStreetImage').hidden = false;
+        frame.hidden = false;
+        $('mapillaryStreetPhoto').hidden = true;
+        $('googleStreetView').hidden = true;
+        $('panoramaCanvas').hidden = true;
+        $('panoramaLoading').hidden = true;
+        $('streetViewNotice').hidden = true;
+        $('previousLocationButton').parentElement.hidden = true;
+        $('returnToStartButton').hidden = true;
+        $('touchHint').textContent = 'Gerçek Mapillary sokak görüntüsü · Konumu haritada tahmin et';
+        const imageLink = $('mapillaryImageLink');
+        imageLink.href = location.mapillary_image_url || ('https://www.mapillary.com/app/?pKey=' + encodeURIComponent(imageId));
+        imageLink.textContent = (location.city || location.name || 'Mapillary') + ' fotoğrafı';
+        const creator = String(location.mapillary_creator || 'Mapillary katkıcısı');
+        const creatorId = String(location.mapillary_creator_id || '');
+        const creatorLink = $('mapillaryCreatorLink');
+        creatorLink.href = creatorId
+          ? 'https://www.mapillary.com/app/user/' + encodeURIComponent(creatorId)
+          : imageLink.href;
+        creatorLink.textContent = creator;
+      };
+      frame.onerror = () => {
+        frame.hidden = true;
+        frame.removeAttribute('src');
+        loadGoogleOrLocalPanorama(location);
+      };
+      frame.src = embedUrl;
+      return;
+    }
     if (photoPath) {
       const photo = $('mapillaryStreetPhoto');
+      $('mapillaryStreetFrame').hidden = true;
+      photo.hidden = false;
       photo.onload = () => {
         state.mapillaryPhotoActive = true;
         $('mapillaryStreetImage').hidden = false;
@@ -1001,7 +1044,7 @@
       const data = await loadLocations();
       state.locations = Array.isArray(data) ? data : (data.locations || []);
       if (!state.locations.length) throw new Error('Konum listesi boş.');
-      const photoCount = state.locations.filter((location) => Boolean(location.mapillary_photo)).length;
+      const photoCount = state.locations.filter((location) => Boolean(location.mapillary_photo || location.mapillary_image_id)).length;
       $('datasetStatus').textContent = photoCount
         ? state.locations.length + ' konum · ' + photoCount + ' gerçek fotoğraf'
         : state.locations.length + ' konum · gerçek fotoğraf paketi boş';
