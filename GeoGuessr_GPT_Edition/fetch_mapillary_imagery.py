@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Download Mapillary street-level photos during CI builds.
+
+The access token is read only from the MAPILLARY_ACCESS_TOKEN environment
+variable. It is never written into the game, generated JSON, or build artifacts.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import time
+from pathlib import Path
+from urllib.parse import urlencode
+from urllib.request import Request, urlopen
+
+ROOT = Path(__file__).resolve().parent
+SOURCE = ROOT / "data" / "locations.json"
+GRAPH = "https://graph.mapillary.com/images"
+USER_AGENT = "GeoGuessr-GPT-Edition/1.0 (personal family game)"
+
+
+def api_images(lat: float, lon: float, token: str) -> list[dict]:
+    params = {
+        "lat": str(lat),
+        "lng": str(lon),
+        "radius": "50",
+        "limit": "10",
+        "fields": "id,thumb_2048_url,thumb_1024_url,creator,computed_geometry,captured_at,compass_angle,camera_type",
+        "access_token": token,
+    }
+    request = Request(
+        GRAPH + "?" + urlencode(params),
+        headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
+    )
+    with urlopen(request, timeout=25) as response:
+        payload = json.loads(response.read().decode("utf-8"))
+    if isinstance(payload, dict) and payload.get("error"):
+        raise RuntimeError("Mapillary API returned an error")
+    return payload.get("data", []) if isinstance(payload, dict) else []
+
+
+def download_image(url: str, destination: Path) -> bool:
+    if not url.startswith("https://"):
+        return False
+    request = Request(url, headers={"User-Agent": USER_AGENT})
+    with urlopen(request, timeout=35) as response:
+        content_type = response.headers.get("Content-Type", "").lower()
+        data = response.read()
+    if not content_type.startswith("image/") or len(data) < 2048:
+        return False
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_bytes(data)
+    return True
+
+
+def main() -> int:
+    dataset = json.loads(SOURCE.read_text(encoding="utf-8"))
+    locations = dataset.get("locations", [])
+    token = os.environ.get("MAPILLARY_ACCESS_TOKEN", "").strip()
+    for item in locations:
+        for key in (
+            "mapillary_photo", "mapillary_image_id", "mapillary_image_url",
+            "mapillary_creator", "mapillary_creator_id", "mapillary_compass_angle",
+            "mapillary_captured_at",
+        ):
+            item.pop(key, None)
+
+    downloaded = 0
+    errors = 0
+    if not token:
+        print("Mapillary token missing; building without Mapillary photos.")
+    else:
+        for index, item in enumerate(locations, start=1):
+            try:
+                images = api_images(float(item["latitude"]), float(item["longitude"]), token)
+                selected = None
+                for candidate in images:
+                    image_url = candidate.get("thumb_2048_url") or candidate.get("thumb_1024_url")
+                    if image_url:
+                        selected = candidate
+                        break
+                if selected:
+                    image_id = str(selected.get("id", ""))
+                    safe_id = re.sub(r"[^A-Za-z0-9_-]", "", image_id)
+                    if not safe_id:
+                        continue
+                    relative = "images/mapillary/" + safe_id + ".jpg"
+                    destination = ROOT / relative
+                    image_url = selected.get("thumb_2048_url") or selected.get("thumb_1024_url")
+                    if download_image(image_url, destination):
+                        creator = selected.get("creator") or {}
+                        if not isinstance(creator, dict):
+                            creator = {}
+                        item["mapillary_photo"] = relative
+                        item["mapillary_image_id"] = image_id
+                        item["mapillary_image_url"] = "https://www.mapillary.com/app/?pKey=" + image_id
+                        item["mapillary_creator"] = str(creator.get("username") or "Mapillary contributor")
+                        item["mapillary_creator_id"] = str(creator.get("id") or "")
+                        item["mapillary_compass_angle"] = selected.get("compass_angle")
+                        item["mapillary_captured_at"] = selected.get("captured_at")
+                        downloaded += 1
+            except Exception as exc:
+                errors += 1
+                print("Mapillary lookup {}/{} failed ({}).".format(index, len(locations), type(exc).__name__))
+            if index < len(locations):
+                time.sleep(0.15)
+
+    # Keep the runtime data identical for Android (www/) and Windows (root).
+    output = json.dumps(dataset, ensure_ascii=False, indent=2) + "\n"
+    for target in (ROOT / "data" / "locations.json", ROOT / "www" / "data" / "locations.json"):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(output, encoding="utf-8")
+
+    source_images = ROOT / "images" / "mapillary"
+    if source_images.exists():
+        target_images = ROOT / "www" / "images" / "mapillary"
+        target_images.mkdir(parents=True, exist_ok=True)
+        for image in source_images.glob("*.jpg"):
+            shutil.copy2(image, target_images / image.name)
+
+    if downloaded:
+        print("Mapillary: downloaded {}/{} street-level photos.".format(downloaded, len(locations)))
+    elif token:
+        print(
+            "Mapillary returned no usable thumbnail URLs. This can happen with newly "
+            "registered apps; the game will not invent street photos."
+        )
+    print("Mapillary lookup errors: {}".format(errors))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
