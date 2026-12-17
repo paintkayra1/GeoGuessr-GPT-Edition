@@ -29,7 +29,6 @@ def main() -> int:
         "--add-data", f"{ROOT / 'app.js'}{separator}.",
         "--add-data", f"{ROOT / 'data'}{separator}data",
         "--add-data", f"{ROOT / 'images'}{separator}images",
-        "--add-data", f"{ROOT / 'google-maps-config.js'}{separator}.",
         "--add-data", f"{ROOT / 'multiplayer-config.js'}{separator}.",
         "--hidden-import", "PyQt6.QtWebChannel",
         "--hidden-import", "PyQt6.QtWebEngineWidgets",
