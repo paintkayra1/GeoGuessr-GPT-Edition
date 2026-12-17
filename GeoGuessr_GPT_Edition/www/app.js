@@ -35,8 +35,8 @@
     current: null, guess: null, map: null, marker: null, actualMarker: null,
     resultLine: null, mapFallback: false, mapZoom: 1,
     lon: 0, lat: 0, zoom: 1, pointerDown: false, lastPointer: null,
-    pinchDistance: 0, panoImage: null, panoRAF: 0, googlePano: null, mapillaryPhotoActive: false,
-    googleLoaded: false, bridge: null, timer: null, seconds: 30,
+    pinchDistance: 0, panoImage: null, panoRAF: 0, mapillaryPhotoActive: false,
+    bridge: null, timer: null, seconds: 30,
     streak: 0, gameDistanceTotal: 0, gameRounds: 0, gameEnded: false, bridgeReady: null,
     save: structuredCloneSafe(DEFAULT_SAVE),
     multiplayer: { socket: null, roomCode: '', playerId: '', playerName: '', isHost: false, players: [], connected: false, active: false, latestScores: {}, pendingAction: null }
@@ -254,7 +254,7 @@
     state.multiplayer.active = false;
     state.mode = mode;
     const imageLocations = state.locations.filter((location) =>
-      Boolean(location.mapillary_photo || location.mapillary_image_id)
+      Boolean(location.mapillary_photo)
     );
     const candidates = mode === 'turkey'
       ? imageLocations.filter((location) => location.country_code === 'TR' || location.map_scope === 'turkey')
@@ -523,16 +523,9 @@
   function resetPanorama() {
     state.lon = 0; state.lat = 0; state.zoom = 1;
     state.panoImage = null;
-    if (state.googlePano) {
-      try { state.googlePano.setVisible(false); } catch (_) { }
-      state.googlePano = null;
-    }
-    $('googleStreetView').hidden = true;
     $('mapillaryStreetImage').hidden = true;
     $('mapillaryStreetPhoto').removeAttribute('src');
     $('mapillaryStreetPhoto').hidden = false;
-    $('mapillaryStreetFrame').hidden = true;
-    $('mapillaryStreetFrame').removeAttribute('src');
     $('previousLocationButton').parentElement.hidden = false;
     $('returnToStartButton').hidden = false;
     $('touchHint').textContent = '360° bakmak için sürükle · Yakınlaştırmak için iki parmak kullan';
@@ -542,22 +535,6 @@
     drawPanoramaFrame();
   }
 
-  function loadGoogleMapsScript() {
-    if (state.googleLoaded && window.google?.maps) return Promise.resolve(true);
-    if (loadGoogleMapsScript.pending) return loadGoogleMapsScript.pending;
-    const key = String(window.GOOGLE_MAPS_API_KEY || '').trim();
-    if (!key || key === 'YOUR_GOOGLE_MAPS_API_KEY') return Promise.resolve(false);
-    loadGoogleMapsScript.pending = new Promise((resolve) => {
-      const script = document.createElement('script');
-      script.async = true;
-      script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&loading=async`;
-      script.onload = () => { state.googleLoaded = true; resolve(true); };
-      script.onerror = () => resolve(false);
-      document.head.appendChild(script);
-    });
-    return loadGoogleMapsScript.pending;
-  }
-
   async function loadPanoramaForCurrentLocation() {
     const location = state.current;
     if (!location) return;
@@ -565,96 +542,53 @@
     $('streetViewNotice').hidden = true;
     $('panoramaLoading').querySelector('strong').textContent = 'Gerçek sokak fotoğrafı hazırlanıyor…';
 
-    // CI builds cache Mapillary imagery locally; the access token is not shipped.
+    // Street photos are downloaded into the app during the build.
+    // No Google Maps API, key, online iframe, or runtime token is used.
     const photoPath = String(location.mapillary_photo || '').trim();
-    const imageId = String(location.mapillary_image_id || '');
-    if (!photoPath && imageId) {
-      const frame = $('mapillaryStreetFrame');
-      const embedUrl = String(location.mapillary_embed_url || (
-        'https://www.mapillary.com/embed?image_key=' + encodeURIComponent(imageId)
-        + '&map_style=Mapillary+dark&style=classic&x=0.5&y=0.5'
-      ));
-      frame.onload = () => {
-        state.mapillaryPhotoActive = true;
-        $('mapillaryStreetImage').hidden = false;
-        frame.hidden = false;
-        $('mapillaryStreetPhoto').hidden = true;
-        $('googleStreetView').hidden = true;
-        $('panoramaCanvas').hidden = true;
-        $('panoramaLoading').hidden = true;
-        $('streetViewNotice').hidden = true;
-        $('previousLocationButton').parentElement.hidden = true;
-        $('returnToStartButton').hidden = true;
-        $('touchHint').textContent = 'Gerçek Mapillary sokak görüntüsü · Konumu haritada tahmin et';
-        const imageLink = $('mapillaryImageLink');
-        imageLink.href = location.mapillary_image_url || ('https://www.mapillary.com/app/?pKey=' + encodeURIComponent(imageId));
-        imageLink.textContent = (location.city || location.name || 'Mapillary') + ' fotoğrafı';
-        const creator = String(location.mapillary_creator || 'Mapillary katkıcısı');
-        const creatorId = String(location.mapillary_creator_id || '');
-        const creatorLink = $('mapillaryCreatorLink');
-        creatorLink.href = creatorId
-          ? 'https://www.mapillary.com/app/user/' + encodeURIComponent(creatorId)
-          : imageLink.href;
-        creatorLink.textContent = creator;
-      };
-      frame.onerror = () => {
-        frame.hidden = true;
-        frame.removeAttribute('src');
-        loadLocalOrProceduralPanorama(location);
-      };
-      frame.src = embedUrl;
+    if (!photoPath) {
+      loadLocalOrProceduralPanorama(location);
       return;
     }
-    if (photoPath) {
-      const photo = $('mapillaryStreetPhoto');
-      $('mapillaryStreetFrame').hidden = true;
-      photo.hidden = false;
-      photo.onload = () => {
-        state.mapillaryPhotoActive = true;
-        $('mapillaryStreetImage').hidden = false;
-        $('googleStreetView').hidden = true;
-        $('panoramaCanvas').hidden = true;
-        $('panoramaLoading').hidden = true;
-        $('streetViewNotice').hidden = true;
-        $('previousLocationButton').parentElement.hidden = true;
-        $('returnToStartButton').hidden = true;
-        $('touchHint').textContent = 'Gerçek Mapillary sokak fotoğrafı · Konumu haritada tahmin et';
-        const heading = Number(location.mapillary_compass_angle);
-        if (Number.isFinite(heading)) {
-          state.lon = heading;
-          $('compassDegrees').textContent = Math.round(heading) + '°';
-          const directions = ['KUZEY', 'KD', 'DOĞU', 'GD', 'GÜNEY', 'GB', 'BATI', 'KB'];
-          $('compassDirection').textContent = directions[Math.round(((heading % 360 + 360) % 360) / 45) % 8];
-          $('compassNeedle').style.transform = 'rotate(' + heading + 'deg)';
-        }
-        const imageId = String(location.mapillary_image_id || '');
-        const imageUrl = String(location.mapillary_image_url || (imageId
-          ? 'https://www.mapillary.com/app/?pKey=' + encodeURIComponent(imageId)
-          : 'https://www.mapillary.com/'));
-        const imageLink = $('mapillaryImageLink');
-        imageLink.href = imageUrl;
-        imageLink.textContent = (location.city || location.name || 'Mapillary') + ' fotoğrafı';
-        const creator = String(location.mapillary_creator || 'Mapillary katkıcısı');
-        const creatorId = String(location.mapillary_creator_id || '');
-        const creatorLink = $('mapillaryCreatorLink');
-        creatorLink.href = creatorId
-          ? 'https://www.mapillary.com/app/user/' + encodeURIComponent(creatorId)
-          : imageUrl;
-        creatorLink.textContent = creator;
-      };
-      photo.onerror = () => {
-        photo.removeAttribute('src');
-        loadLocalOrProceduralPanorama(location);
-      };
-      photo.src = './' + photoPath.replace(/^\/+/, '');
-      return;
-    }
-    await loadGoogleOrLocalPanorama(location);
-  }
 
-  function loadGoogleOrLocalPanorama(location) {
-    // Google Street View requires a paid API key. Use only bundled imagery here.
-    loadLocalOrProceduralPanorama(location);
+    const photo = $('mapillaryStreetPhoto');
+    photo.hidden = false;
+    photo.onload = () => {
+      state.mapillaryPhotoActive = true;
+      $('mapillaryStreetImage').hidden = false;
+      $('panoramaCanvas').hidden = true;
+      $('panoramaLoading').hidden = true;
+      $('streetViewNotice').hidden = true;
+      $('previousLocationButton').parentElement.hidden = true;
+      $('returnToStartButton').hidden = true;
+      $('touchHint').textContent = 'Gerçek Mapillary sokak fotoğrafı · Konumu haritada tahmin et';
+      const heading = Number(location.mapillary_compass_angle);
+      if (Number.isFinite(heading)) {
+        state.lon = heading;
+        $('compassDegrees').textContent = Math.round(heading) + '°';
+        const directions = ['KUZEY', 'KD', 'DOĞU', 'GD', 'GÜNEY', 'GB', 'BATI', 'KB'];
+        $('compassDirection').textContent = directions[Math.round(((heading % 360 + 360) % 360) / 45) % 8];
+        $('compassNeedle').style.transform = 'rotate(' + heading + 'deg)';
+      }
+      const imageId = String(location.mapillary_image_id || '');
+      const imageUrl = String(location.mapillary_image_url || (imageId
+        ? 'https://www.mapillary.com/app/?pKey=' + encodeURIComponent(imageId)
+        : 'https://www.mapillary.com/'));
+      const imageLink = $('mapillaryImageLink');
+      imageLink.href = imageUrl;
+      imageLink.textContent = (location.city || location.name || 'Mapillary') + ' fotoğrafı';
+      const creator = String(location.mapillary_creator || 'Mapillary katkıcısı');
+      const creatorId = String(location.mapillary_creator_id || '');
+      const creatorLink = $('mapillaryCreatorLink');
+      creatorLink.href = creatorId
+        ? 'https://www.mapillary.com/app/user/' + encodeURIComponent(creatorId)
+        : imageUrl;
+      creatorLink.textContent = creator;
+    };
+    photo.onerror = () => {
+      photo.removeAttribute('src');
+      loadLocalOrProceduralPanorama(location);
+    };
+    photo.src = './' + photoPath.replace(/^\\/+/, '');
   }
 
   function loadLocalOrProceduralPanorama(location) {
@@ -724,18 +658,12 @@
 
   function rotateView(direction) {
     if (state.mode === 'nmpz') return;
-    if (state.googlePano) {
-      const pov = state.googlePano.getPov();
-      state.googlePano.setPov({ ...pov, heading: (pov.heading + direction + 360) % 360 });
-    } else {
-      state.lon = (state.lon + direction + 360) % 360;
-      drawPanoramaFrame();
-    }
+    state.lon = (state.lon + direction + 360) % 360;
+    drawPanoramaFrame();
   }
 
   function returnToStart() {
     state.lon = 0; state.lat = 0; state.zoom = 1;
-    if (state.googlePano) state.googlePano.setPov({ heading: 0, pitch: 0 });
     drawPanoramaFrame();
   }
 
@@ -963,7 +891,7 @@
     });
     const canvas = $('panoramaCanvas');
     canvas.addEventListener('pointerdown', (event) => {
-      if (state.mode === 'nmpz' || state.googlePano) return;
+      if (state.mode === 'nmpz') return;
       state.pointerDown = true; state.lastPointer = [event.clientX, event.clientY];
       canvas.setPointerCapture(event.pointerId);
     });
@@ -1011,7 +939,7 @@
       const data = await loadLocations();
       state.locations = Array.isArray(data) ? data : (data.locations || []);
       if (!state.locations.length) throw new Error('Konum listesi boş.');
-      const photoCount = state.locations.filter((location) => Boolean(location.mapillary_photo || location.mapillary_image_id)).length;
+      const photoCount = state.locations.filter((location) => Boolean(location.mapillary_photo)).length;
       $('datasetStatus').textContent = photoCount
         ? state.locations.length + ' konum · ' + photoCount + ' gerçek fotoğraf'
         : state.locations.length + ' konum · gerçek fotoğraf paketi boş';
