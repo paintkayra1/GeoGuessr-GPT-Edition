@@ -588,7 +588,7 @@
       photo.removeAttribute('src');
       loadLocalOrProceduralPanorama(location);
     };
-    photo.src = './' + photoPath.replace(/^\\/+/, '');
+    photo.src = './' + photoPath.replace(/^\/+/, '');
   }
 
   function loadLocalOrProceduralPanorama(location) {
